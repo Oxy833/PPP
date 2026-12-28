@@ -1,7 +1,7 @@
 {
   "name": "papertrail-revision",
   "productName": "Papertrail",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Offline A-level revision",
   "author": "PPP",
   "main": "main.cjs",

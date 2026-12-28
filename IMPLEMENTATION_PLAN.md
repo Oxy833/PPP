@@ -1,6 +1,6 @@
 # A-level past paper revision app
 
-**Status — proposal only.** The first release should let one learner import a question bank, practise offline, mark their work and share a selected history with an AI tutor.
+**Original implementation plan.** See README.md for current controls and workflows. The first release should let one learner import a question bank, practise offline, mark their work and share a selected history with an AI tutor.
 
 ## What a study session looks like
 
@@ -63,40 +63,71 @@ batch ID. Start new items at revision 1.
 
 {
   "schemaVersion": 1,
+  "name": "Differentiating composite functions",
+  "description": "Practise recognising the chain rule in powers of brackets.",
   "questions": [
     {
-      "id": "demo-001",
+      "id": "chain-001",
       "revision": 1,
-      "board": "AQA",
-      "specification": "7408",
-      "subject": "Physics",
-      "topics": [{"topic": "Mechanics", "subtopic": "Momentum"}],
-      "tags": ["SI units"],
-      "type": "calculation",
+      "board": "Edexcel",
+      "specification": "9MA0",
+      "subject": "Mathematics",
+      "topics": [
+        {
+          "topic": "Pure mathematics",
+          "subtopic": "Differentiation"
+        }
+      ],
+      "tags": [
+        "Differentiation"
+      ],
+      "type": "mcq",
       "origin": "ai_generated",
       "source": null,
       "groupId": null,
       "partOrder": null,
-      "marks": 2,
-      "stem": "A 0.40 kg ball travels east at 5.0 m/s. Calculate its momentum, including direction.",
+      "marks": 1,
+      "stem": "Which expression is the derivative of $y=(3x+1)^4$?",
       "media": [],
-      "options": [],
-      "correctOption": null,
-      "answer": "2.0 kg m/s east",
-      "solution": "Use $p=mv$. Substituting gives $p=0.40 \\times 5.0=2.0$ kg m/s. Momentum points east because the velocity points east.",
+      "options": [
+        "$4(3x+1)^3$",
+        "$12(3x+1)^3$",
+        "$12(3x+1)^4$",
+        "$3(3x+1)^3$"
+      ],
+      "correctOption": "B",
+      "answer": "$12(3x+1)^3$",
+      "solution": "**1. Identify the two functions.** Write $u=3x+1$. The outer function is now $y=u^4$.\n\n**2. Differentiate both.** The power rule gives $dy/du=4u^3$. The inner derivative is $du/dx=3$.\n\n**3. Multiply using the chain rule.** $dy/dx=4u^3 \\times 3=12(3x+1)^3$. Choose **B**.\n\nA misses the factor 3. C keeps the power at 4. D omits the factor 4.",
       "recognition": [
-        {"clue": "Momentum with mass and velocity given", "action": "Use p = mv because these are exactly the quantities in the definition of momentum."},
-        {"clue": "Including direction", "action": "Carry the direction of velocity into the answer because momentum is a vector and mass is positive."}
+        {
+          "clue": "The derivative of $(3x+1)^4$",
+          "action": "The whole bracket is raised to a power. There is a function of $x$ **inside** another function, so use the **chain rule**."
+        },
+        {
+          "clue": "The outside power is 4",
+          "action": "Apply the **power rule** to the whole bracket. Bring down the 4 and reduce the power by one to get $4(3x+1)^3$."
+        },
+        {
+          "clue": "The inside is $3x+1$",
+          "action": "The derivative of the inside is 3. The **chain rule** tells us to multiply by it, so $4 × 3 × (3x+1)^3=12(3x+1)^3$."
+        }
       ],
       "marking": [
-        {"criterion": "Uses p = mv with the given values.", "marks": 1},
-        {"criterion": "Gives 2.0 kg m/s east.", "marks": 1}
-      ]
+        {
+          "criterion": "Select B.",
+          "marks": 1
+        }
+      ],
+      "glossary": {
+        "inner derivative": "The rate of change of the expression inside the brackets. For 3x + 1 this is 3."
+      }
     }
   ]
 }
 
 Rules:
+- Give the bank a short descriptive name and a one-sentence description of
+  what the learner will practise. Choose a distinct filename for each bank.
 - For ai_generated, write original exam-style questions. Set source to null.
   The board indicates syllabus alignment. Never invent paper references.
 - For past_paper, use only supplied authorised paper and mark scheme material.
@@ -111,8 +142,25 @@ Rules:
   Otherwise use [] and null respectively. For written give a concise answer
   summary and a full-mark model response in solution. For calculation show
   formula choice, substitutions, working, rounding and units as applicable.
-- Supply a recognition entry for each important decision. Quote a real clue
-  and explain what to do and why. Avoid generic advice.
+- Teach a learner who has forgotten the method. In solution, use numbered
+  steps with short bold headings and blank lines. Show intermediate values
+  and reasoning, including what each symbol means. End with the answer.
+  For written work give an exam-ready model answer in connected sentences.
+- In recognition, make a separate entry for every decision. Quote the exact
+  wording, number, symbol or structure in clue. In action, explain what that
+  clue means, name the **rule or method** in bold, say why it fits, and show
+  the next step using the actual values. If two methods look plausible,
+  name the feature that distinguishes them. For written questions, explain
+  what the command word demands and which facts to connect for marks.
+- Example of the level of detail wanted for (2x+2)^4: "The entire bracket is
+  raised to the fourth power. That makes this a function inside a function,
+  so use the **chain rule**. The **power rule** gives 4(2x+2)^3 for the
+  outside. The derivative of 2x+2 is 2. Multiply by that inside derivative
+  to get 4 × 2 × (2x+2)^3 = 8(2x+2)^3." Do not give the learner just a
+  formula, a rule name, or a repeat of the final answer.
+- In each glossary object, map technical terms as they appear in the text
+  to short plain-language definitions. Include a small example if helpful.
+  Use plain text and avoid giving away the answer in a definition.
 - Give positive integer marks and marking criteria totalling that score.
   For level-based essays use one holistic criterion worth the maximum with
   band guidance. Distinguish suggested criteria from official guidance.

@@ -11,7 +11,7 @@ const pack = (...questions) => ({ schemaVersion: 1, questions });
 const attempt = {
   uid: "a",
   id: q.id,
-  revision: 1,
+  revision: q.revision,
   session: "session",
   date: new Date().toISOString(),
   score: 1,
@@ -65,7 +65,9 @@ test("persist revisions and validate scores on restart", (t) => {
     assert.throws(() => b.run("save", { ...attempt, score }));
   b.run("save", attempt);
   assert.throws(() => b.run("save", attempt));
-  b.run("import", { pack: pack({ ...q, revision: 2, answer: "Updated" }) });
+  b.run("import", {
+    pack: pack({ ...q, revision: q.revision + 1, answer: "Updated" }),
+  });
   b.close();
   b = open(file);
   t.after(() => {
@@ -97,4 +99,45 @@ test("restore preserves media and rolls back invalid attempts", (t) => {
   );
   assert.equal(b.run("read").attempts.length, 2);
   assert.deepEqual(b.run("restore", backup), state);
+});
+test("bank membership, enabled states and legacy restores", (t) => {
+  const b = open(":memory:");
+  t.after(() => b.close());
+  const extra = { ...q, id: "sample" };
+  const data = {
+    filename: "physics.json",
+    pack: { ...pack(extra), name: "Mechanics", description: "Practice" },
+  };
+  b.run("import", data);
+  const state = b.run("import", data);
+  assert.equal(state.packs.length, 2);
+  const p = state.packs[1];
+  assert.equal(p.name, "Mechanics");
+  const off = b.run("toggle", { key: p.key, enabled: false });
+  assert.equal(off.packs[1].enabled, false);
+  assert.deepEqual(b.run("restore", { ...off, format: "papertrail-1" }), off);
+  const restored = b.run("restore", {
+    format: "papertrail-1",
+    questions: [
+      { ...q, images: [], revision: 1 },
+      { ...extra, images: [] },
+    ],
+    attempts: [{ ...attempt, revision: 1 }],
+  });
+  assert.equal(restored.packs.length, 2);
+  assert.equal(restored.attempts[0].revision, 1);
+  assert.equal(restored.questions.length, 3);
+});
+test("the generation prompt contains a valid pack with definitions", () => {
+  const prompt = fs.readFileSync(
+    path.join(__dirname, "IMPLEMENTATION_PLAN.md"),
+    "utf8",
+  );
+  const sample = JSON.parse(
+    prompt.slice(
+      prompt.indexOf('{\n  "schemaVersion"'),
+      prompt.indexOf("\nRules:"),
+    ),
+  );
+  assert.ok(validate(sample)[0].glossary["inner derivative"]);
 });

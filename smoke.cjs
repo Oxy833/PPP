@@ -22,7 +22,46 @@ async function smoke() {
     });
     p.setDefaultTimeout(4000);
     const click = (name) => p.getByText(name, { exact: true }).first().click();
-    if (process.env.CAPTURE) await p.screenshot({ path: process.env.CAPTURE });
+    async function capture(name) {
+      if (process.env.CAPTURE) {
+        await p.evaluate(() => document.fonts.ready);
+        await p.screenshot({
+          path: process.env.CAPTURE + name + ".png",
+          fullPage: true,
+        });
+      }
+    }
+    await p.locator(".card").first().waitFor();
+    await capture("library");
+    assert.equal(await p.locator("html").getAttribute("data-theme"), "dark");
+    await click("Light theme");
+    await p.reload();
+    await click("Dark theme");
+    assert.equal(
+      await p.locator(".filters summary").filter({ hasText: "Origin" }).count(),
+      0,
+    );
+    await click("Start revision");
+    await p.getByLabel("Number of questions").fill("2");
+    await capture("setup");
+    await click("Begin");
+    await click("Question 1 of 2");
+    await click("Skip");
+    await click("Question 2 of 2");
+    await click("Skip");
+    await click("New session");
+    await click("Time");
+    await p.getByLabel("Minutes").fill("1");
+    await click("Begin");
+    await p.getByRole("timer").waitFor();
+    await p.evaluate(() => {
+      const now = Date.now();
+      Date.now = () => now + 61000;
+    });
+    await p.getByText(/Time’s up/).waitFor();
+    await click("Skip");
+    await p.getByText("Session complete").waitFor();
+    await p.reload();
     await click("Subject");
     await p.locator(".filters label").filter({ hasText: "Physics" }).click();
     await click("Done");
@@ -32,16 +71,28 @@ async function smoke() {
     await p.locator(".option").nth(1).click();
     await click("Check answer");
     await click("How to recognise the method");
-    await click("Save & continue");
-    await click("Library");
+    await p
+      .locator(".solution abbr")
+      .filter({ hasText: /chain rule/i })
+      .first()
+      .hover();
+    await p.getByRole("tooltip").waitFor();
+    await capture("answer");
+    assert.equal(
+      await p.locator(".solution summary").first().textContent(),
+      "Mark scheme",
+    );
+    await click("Save & return");
+    await p.getByText("Best 1/1").waitFor();
     await p.locator(".card").first().click();
     await click("Reveal answer");
     await p.locator("input[type=number]").fill("1");
     await click("Arithmetic");
     await p.locator("textarea").fill("private note");
-    await click("Save & continue");
-    await click("Review progress");
-    await p.getByText("2 / 3 marks · 2 attempts").waitFor();
+    await click("Save & return");
+    await click("Progress");
+    await p.getByText("2 / 3", { exact: true }).waitFor();
+    await capture("progress");
     await app.evaluate(({ dialog }, dir) => {
       dialog.showSaveDialog = async (_win, opts) => ({
         canceled: false,
@@ -72,6 +123,11 @@ async function smoke() {
     await p.getByText("Model answer").waitFor();
     await click("Skip without saving");
     await click("Data & backup");
+    await p.getByRole("switch").first().click();
+    await click("Library");
+    await p.getByText("0 questions", { exact: true }).waitFor();
+    await click("Data & backup");
+    await p.getByRole("switch").first().click();
     await click("Save backup");
     const backup = profile + "/papertrail-backup.json";
     await waitForFile(backup);
@@ -89,7 +145,52 @@ async function smoke() {
     await click("Question pack imported");
     await p.reload();
     await click("Progress");
-    await p.getByText("2 / 3 marks · 2 attempts").waitFor();
+    await p.getByText("2 / 3", { exact: true }).waitFor();
+    await click("Library");
+    const last = p.locator(".card").last();
+    await last.scrollIntoViewIfNeeded();
+    const top = await p.evaluate(() => scrollY);
+    assert(top > 0);
+    for (const score of ["2", "1"]) {
+      await last.click();
+      await click("Reveal answer");
+      await p.locator("input[type=number]").fill(score);
+      await click("Save & return");
+      await p.getByText("Best 2/2").waitFor();
+      assert.equal(await p.evaluate(() => scrollY), top);
+    }
+    await click("Data & backup");
+    const sample = {
+      name: "Test bank",
+      description: "A single question",
+      schemaVersion: 1,
+      questions: [
+        {
+          ...require("./starter.json").questions[0],
+          id: "custom",
+          glossary: { ball: "A round object." },
+        },
+      ],
+    };
+    await p
+      .locator("input[type=file]")
+      .first()
+      .setInputFiles({
+        name: "test.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(sample)),
+      });
+    await click("Confirm import");
+    await click("Question pack imported");
+    await click("Data & backup");
+    await p.getByRole("switch", { name: "A-level essentials" }).first().click();
+    await click("Library");
+    await p.reload();
+    await p.getByText("1 question", { exact: true }).waitFor();
+    assert.equal(await p.locator(".filters summary").count(), 0);
+    await p.locator(".card").click();
+    await p.locator("abbr").filter({ hasText: "ball" }).focus();
+    await p.getByText("A round object.").waitFor();
     console.log("Electron smoke passed");
   } finally {
     await app.close();

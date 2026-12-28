@@ -3,7 +3,7 @@
   "questions": [
     {
       "id": "demo-001",
-      "revision": 1,
+      "revision": 2,
       "board": "AQA",
       "specification": "7408",
       "subject": "Physics",
@@ -25,15 +25,15 @@
       "options": [],
       "correctOption": null,
       "answer": "2.0 kg m/s east",
-      "solution": "Use $p=mv$. Substituting gives $p=0.40 \\times 5.0=2.0$ kg m/s. Momentum points east because the velocity points east.",
+      "solution": "**1. Choose the equation.** Momentum is mass times velocity, so $p=mv$.\n\n**2. Substitute.** The mass is already in kilograms. Multiply $0.40$ by $5.0$ to get $2.0$ kg m/s.\n\n**3. Give the direction.** The velocity points east. Multiplying by a positive mass keeps that direction. The momentum is **2.0 kg m/s east**.",
       "recognition": [
         {
-          "clue": "Momentum with mass and velocity given",
-          "action": "Use p = mv because these are exactly the quantities in the definition of momentum."
+          "clue": "Calculate its momentum",
+          "action": "We have mass and velocity for one object. That matches the **definition of momentum**, $p=mv$. There is no collision here, so we do not need conservation of momentum."
         },
         {
           "clue": "Including direction",
-          "action": "Carry the direction of velocity into the answer because momentum is a vector and mass is positive."
+          "action": "Momentum is a **vector**. A number and a unit alone would miss part of the answer. Copy the direction of travel, east."
         }
       ],
       "marking": [
@@ -49,7 +49,7 @@
     },
     {
       "id": "demo-002",
-      "revision": 1,
+      "revision": 2,
       "board": "Edexcel",
       "specification": "9MA0",
       "subject": "Mathematics",
@@ -71,11 +71,19 @@
       "options": ["$4(3x+1)^3$", "$12(3x+1)^3$", "$12(3x+1)^4$", "$3(3x+1)^3$"],
       "correctOption": "B",
       "answer": "$12(3x+1)^3$",
-      "solution": "Apply the chain rule. Multiply the outer derivative $4(3x+1)^3$ by 3. A misses the inner derivative, C keeps the old power and D misses the factor 4.",
+      "solution": "**1. Identify the two functions.** Write $u=3x+1$. The outer function is now $y=u^4$.\n\n**2. Differentiate both.** The power rule gives $dy/du=4u^3$. The inner derivative is $du/dx=3$.\n\n**3. Multiply using the chain rule.** $dy/dx=4u^3 \\times 3=12(3x+1)^3$. Choose **B**.\n\nA misses the factor 3. C keeps the power at 4. D omits the factor 4.",
       "recognition": [
         {
-          "clue": "Fourth power of a bracket",
-          "action": "A function sits inside another, so differentiate the outside and multiply by the derivative of the inside."
+          "clue": "The derivative of $(3x+1)^4$",
+          "action": "The whole bracket is raised to a power. There is a function of $x$ **inside** another function, so use the **chain rule**."
+        },
+        {
+          "clue": "The outside power is 4",
+          "action": "Apply the **power rule** to the whole bracket. Bring down the 4 and reduce the power by one to get $4(3x+1)^3$."
+        },
+        {
+          "clue": "The inside is $3x+1$",
+          "action": "The derivative of the inside is 3. The **chain rule** tells us to multiply by it, so $4 × 3 × (3x+1)^3=12(3x+1)^3$."
         }
       ],
       "marking": [
@@ -87,7 +95,7 @@
     },
     {
       "id": "demo-003",
-      "revision": 1,
+      "revision": 2,
       "board": "OCR A",
       "specification": "H420",
       "subject": "Biology",
@@ -109,15 +117,19 @@
       "options": [],
       "correctOption": null,
       "answer": "Lipids become more mobile and proteins may denature.",
-      "solution": "Phospholipids gain kinetic energy and move more, disrupting tight packing. At high temperatures membrane proteins may denature. Gaps allow more substances to cross.",
+      "solution": "As temperature rises, phospholipids gain kinetic energy and move more. They pack together less tightly. At sufficiently high temperatures, membrane proteins can also denature and change shape. These changes disrupt the membrane, allowing more substances to cross it.",
       "recognition": [
         {
-          "clue": "Raising the temperature",
-          "action": "Link heat to molecular motion in the bilayer."
+          "clue": "Explain why",
+          "action": "Use a **cause-and-effect explanation**. Link the temperature change to a structural change and then to its effect on transport."
         },
         {
-          "clue": "Permeability",
-          "action": "Explain how structural changes affect passage across the membrane."
+          "clue": "Above the optimum",
+          "action": "Heat affects both parts of the **fluid mosaic model**. Phospholipids move more, and high temperatures can cause **denaturation** of proteins."
+        },
+        {
+          "clue": "Increase the permeability",
+          "action": "Finish by saying what the structural damage does. More substances can cross the membrane, which is what increased permeability means."
         }
       ],
       "marking": [
@@ -137,7 +149,7 @@
     },
     {
       "id": "demo-004",
-      "revision": 1,
+      "revision": 2,
       "board": "AQA",
       "specification": "7405",
       "subject": "Chemistry",
@@ -159,11 +171,15 @@
       "options": [],
       "correctOption": null,
       "answer": "0.100 mol",
-      "solution": "$n=m/M=5.85/58.5=0.100$ mol to three significant figures.",
+      "solution": "**1. Write the mole equation.** $n=m/M$, where $m$ is the sample mass and $M$ the molar mass.\n\n**2. Divide.** $n=5.85/58.5=0.1$ mol.\n\n**3. Match the precision.** Both inputs have three significant figures, so write **0.100 mol**.",
       "recognition": [
         {
-          "clue": "Mass and molar mass",
-          "action": "Divide grams by grams per mole to leave moles."
+          "clue": "Amount of substance",
+          "action": "This phrase asks for **moles**. The given mass and molar mass point to the **mole equation** $n=m/M$."
+        },
+        {
+          "clue": "58.5 g/mol",
+          "action": "One mole weighs 58.5 g. The sample is a tenth as heavy, so expect a tenth of a mole. This is a quick check that we should divide."
         }
       ],
       "marking": [
@@ -179,7 +195,7 @@
     },
     {
       "id": "demo-005",
-      "revision": 1,
+      "revision": 2,
       "board": "AQA",
       "specification": "7408",
       "subject": "Physics",
@@ -201,15 +217,19 @@
       "options": [],
       "correctOption": null,
       "answer": "36 m",
-      "solution": "Use $s=ut+at^2/2$. With $u=0$, this gives $2(6^2)/2=36$ m.",
+      "solution": "**1. List the values.** $u=0$, $a=2.0$ m/s² and $t=6.0$ s.\n\n**2. Use the constant acceleration equation.** $s=ut+\\frac12 at^2$.\n\n**3. Substitute.** $s=0+\\frac12(2.0)(6.0)^2=36$ m. The cyclist never reverses, so the distance is **36 m**.",
       "recognition": [
         {
-          "clue": "Uniformly",
-          "action": "Constant acceleration allows the standard kinematic equations."
+          "clue": "Accelerates uniformly",
+          "action": "Uniform means constant. That is the condition for the **SUVAT equations**."
         },
         {
           "clue": "From rest",
-          "action": "Set initial velocity to zero. Use the equation without final velocity because it is unknown."
+          "action": "Initial velocity is zero. Set $u=0$, so the $ut$ term vanishes."
+        },
+        {
+          "clue": "How far … for 6.0 s",
+          "action": "We want displacement $s$ and know $u$, $a$ and $t$. Choose the equation without final velocity $v$, $s=ut+at^2/2$. Square the time before multiplying."
         }
       ],
       "marking": [
@@ -229,7 +249,7 @@
     },
     {
       "id": "demo-006",
-      "revision": 1,
+      "revision": 2,
       "board": "Edexcel",
       "specification": "9MA0",
       "subject": "Mathematics",
@@ -251,15 +271,15 @@
       "options": [],
       "correctOption": null,
       "answer": "12",
-      "solution": "An antiderivative is $x^3+2x$. At 2 this is 8 + 4, and at 0 it is zero. Subtract to get 12.",
+      "solution": "**1. Find an antiderivative.** By the integration power rule, $3x^2$ becomes $3x^3/3=x^3$, and $2$ becomes $2x$. So $F(x)=x^3+2x$.\n\n**2. Evaluate both limits.** $F(2)=2^3+2(2)=12$ and $F(0)=0$.\n\n**3. Subtract.** $F(2)-F(0)=12-0=12$.",
       "recognition": [
         {
-          "clue": "Powers of x",
-          "action": "Increase each power by one and divide by the new power."
+          "clue": "The integral sign and powers of x",
+          "action": "Use the **integration power rule** to reverse differentiation. Add one to each power and divide by the new power. For $3x^2$ the new power is 3, giving $x^3$."
         },
         {
-          "clue": "Limits 0 and 2",
-          "action": "Subtract the lower endpoint value from the upper endpoint value."
+          "clue": "The numbers 0 and 2 on the integral",
+          "action": "These limits tell us it is a **definite integral**. The **fundamental theorem of calculus** says to put each limit into the antiderivative and subtract the lower result from the upper result."
         }
       ],
       "marking": [
@@ -275,7 +295,7 @@
     },
     {
       "id": "demo-007",
-      "revision": 1,
+      "revision": 2,
       "board": "OCR A",
       "specification": "H420",
       "subject": "Biology",
@@ -302,11 +322,15 @@
       ],
       "correctOption": "C",
       "answer": "Active transport",
-      "solution": "Active transport powers carrier proteins with ATP. Simple and facilitated diffusion are passive. Osmosis describes water movement.",
+      "solution": "**Active transport (C)** uses energy from ATP to pump ions from lower to higher concentration. Simple diffusion and facilitated diffusion are passive and move particles down a gradient. Osmosis describes movement of water, so it cannot explain ion transport.",
       "recognition": [
         {
           "clue": "Against their concentration gradient",
-          "action": "Moving uphill requires energy, ruling out passive processes."
+          "action": "Think of moving uphill. Going from low to high concentration requires energy, which rules out both kinds of **diffusion**."
+        },
+        {
+          "clue": "Directly uses ATP … ions",
+          "action": "A membrane pump uses energy from ATP to move ions. This is **active transport**. The word ions also rules out osmosis, which involves water."
         }
       ],
       "marking": [
@@ -318,7 +342,7 @@
     },
     {
       "id": "demo-008",
-      "revision": 1,
+      "revision": 2,
       "board": "AQA",
       "specification": "7408",
       "subject": "Physics",
@@ -340,11 +364,15 @@
       "options": [],
       "correctOption": null,
       "answer": "200 m/s",
-      "solution": "Each cycle advances one wavelength. $v=fλ=250(0.80)=200$ m/s.",
+      "solution": "**1. Choose the wave equation.** $v=f\\lambda$.\n\n**2. Substitute in SI units.** The wave travels 0.80 m each cycle and completes 250 cycles each second.\n\n**3. Multiply.** $250 × 0.80=200$, so the speed is **200 m/s**.",
       "recognition": [
         {
-          "clue": "Frequency and wavelength",
-          "action": "Multiply cycles per second by metres per cycle to find speed."
+          "clue": "Frequency 250 Hz",
+          "action": "Hertz means cycles per second. This gives the number of waves passing each second."
+        },
+        {
+          "clue": "Wavelength 0.80 m",
+          "action": "One cycle advances the wave one wavelength. The **wave equation** multiplies metres per cycle by cycles per second to give metres per second, $v=f\\lambda$."
         }
       ],
       "marking": [
@@ -358,5 +386,7 @@
         }
       ]
     }
-  ]
+  ],
+  "name": "A-level essentials",
+  "description": "Eight worked examples across maths, physics, chemistry and biology."
 }

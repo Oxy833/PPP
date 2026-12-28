@@ -1,4 +1,10 @@
-import { useState, useEffect, type ReactNode } from "react";
+import {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useCallback,
+} from "react";
 import { createRoot } from "react-dom/client";
 import Markdown from "react-markdown";
 import math from "remark-math";
@@ -23,11 +29,16 @@ import {
   Download,
   Check,
   SlidersHorizontal,
-  HardDrive,
+  Play,
+  Sun,
+  Moon,
+  Timer,
 } from "lucide-react";
 import "./style.css";
+import { Glossary, Term, useTerms } from "./glossary";
 
 type Q = {
+  glossary?: Record<string, string>;
   id: string;
   revision: number;
   board: string;
@@ -60,15 +71,29 @@ type Attempt = {
   errors: string[];
   note: string;
 };
-type Bank = { questions: Q[]; attempts: Attempt[] };
+type Pack = {
+  key: string;
+  filename: string;
+  name: string;
+  description: string;
+  refs: string[];
+  enabled: boolean;
+};
+type Bank = { packs: Pack[]; questions: Q[]; attempts: Attempt[] };
 type Review = { q: Q; status: string; duplicate: boolean }[];
-type Payload = { pack: unknown; files: Record<string, string> };
+type Payload = {
+  filename: string;
+  name: string;
+  description: string;
+  pack: unknown;
+  files: Record<string, string>;
+};
 declare global {
   interface Window {
     saveJSON: (name: string, data: unknown) => Promise<boolean>;
     bank(op: "preview", data: Payload): Promise<Review>;
     bank(
-      op: "read" | "restore" | "import" | "save",
+      op: "toggle" | "read" | "restore" | "import" | "save",
       data?: unknown,
     ): Promise<Bank>;
   }
@@ -94,7 +119,8 @@ function Text({ children }: { children: string }) {
   return (
     <Markdown
       remarkPlugins={[math]}
-      rehypePlugins={[[katex, { trust: false, maxSize: 15 }]]}
+      components={{ abbr: Term }}
+      rehypePlugins={[useTerms(), [katex, { trust: false, maxSize: 15 }]]}
       skipHtml
       disallowedElements={["img", "a"]}
       unwrapDisallowed
@@ -146,6 +172,15 @@ function Stem({ q }: { q: Q }) {
 function Solution({ q }: { q: Q }) {
   return (
     <div className="solution">
+      <details open>
+        <summary>Mark scheme</summary>
+        {q.marking.map((m, i) => (
+          <div className="line" key={i}>
+            <Text>{m.criterion}</Text>
+            <b className="push">+{m.marks}</b>
+          </div>
+        ))}
+      </details>
       <strong>Answer {q.correctOption}</strong>
       <Text>{q.answer}</Text>
       <details open>
@@ -165,23 +200,48 @@ function Solution({ q }: { q: Q }) {
           </div>
         ))}
       </details>
-      <details open>
-        <summary>Mark scheme</summary>
-        {q.marking.map((m, i) => (
-          <div className="line" key={i}>
-            <Text>{m.criterion}</Text>
-            <b className="push">+{m.marks}</b>
-          </div>
-        ))}
-      </details>
     </div>
   );
 }
+function Countdown({
+  deadline,
+  expire,
+}: {
+  deadline: number;
+  expire: () => void;
+}) {
+  const [seconds, set] = useState(
+    Math.max(0, Math.ceil((deadline - Date.now()) / 1000)),
+  );
+  useEffect(() => {
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      set(left);
+      if (!left) {
+        clearInterval(timer);
+        expire();
+      }
+    };
+    const timer = setInterval(tick, 250);
+    tick();
+    return () => clearInterval(timer);
+  }, [deadline, expire]);
+  return (
+    <b role="timer" className="line">
+      <Timer size={18} />
+      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+    </b>
+  );
+}
 function Practice({
+  single,
+  expired,
   q,
   finish,
 }: {
   q: Q;
+  single: boolean;
+  expired: boolean;
   finish: (a?: Partial<Attempt>) => Promise<void>;
 }) {
   const [choice, pick] = useState<string | null>(null),
@@ -190,6 +250,12 @@ function Practice({
     [errors, setErrors] = useState<string[]>([]),
     [note, write] = useState(""),
     [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (expired && !open && choice) {
+      mark(choice === q.correctOption ? String(q.marks) : "0");
+      reveal(true);
+    }
+  }, [expired, open, choice, q]);
   const valid =
     score !== "" &&
     Number.isInteger(+score) &&
@@ -211,7 +277,7 @@ function Practice({
                   ? "selected"
                   : "")
             }
-            disabled={open}
+            disabled={open || expired}
             aria-pressed={choice === k}
             onClick={() => pick(k)}
           >
@@ -311,7 +377,12 @@ function Practice({
                 }
               }}
             >
-              Save & continue <ChevronRight />
+              {single
+                ? "Save & return"
+                : expired
+                  ? "Save & finish"
+                  : "Save & continue"}{" "}
+              <ChevronRight />
             </button>
           </footer>
         </>
@@ -370,6 +441,15 @@ function Progress({ bank }: { bank: Bank }) {
       },
     ];
   });
+  const days = new Map<string, number[]>();
+  for (const a of attempts) {
+    const day = a.date.slice(0, 10),
+      pair = days.get(day) ?? [0, 0];
+    pair[0] += a.score;
+    pair[1] += a.available;
+    days.set(day, pair);
+  }
+  const recent = [...days].sort(([a], [b]) => a.localeCompare(b)).slice(-10);
   const report = {
     schemaVersion: 1,
     earned,
@@ -398,21 +478,85 @@ function Progress({ bank }: { bank: Bank }) {
           </label>{" "}
           UTC
         </div>
-        <h2>
-          {earned} / {possible} marks · {attempts.length} attempts
-        </h2>
-        {Object.entries(topics).map(([t, [v, m]]) => (
-          <div key={t} className="line stat">
-            {t}
-            <progress className="push" value={v} max={m} />
-            {v}/{m}
+      </article>
+      <div className="metrics">
+        {[
+          [
+            possible ? Math.round((100 * earned) / possible) + "%" : "—",
+            "Score",
+          ],
+          [earned + " / " + possible, "Marks earned"],
+          [attempts.length, "Attempts"],
+          [days.size, "Study days"],
+        ].map(([v, k]) => (
+          <article key={k}>
+            <small>{k}</small>
+            <h2>{v}</h2>
+          </article>
+        ))}
+      </div>
+      {!possible ? (
+        <article>
+          No attempts in this selection. Save a score to see your progress here.
+        </article>
+      ) : (
+        <>
+          <article>
+            <header>
+              <h3>Daily scores</h3>
+              <small>
+                Last {recent.length} study{" "}
+                {recent.length === 1 ? "day" : "days"} · UTC
+              </small>
+            </header>
+            <div className="bars">
+              {recent.map(([day, [v, m]]) => (
+                <div key={day} title={day + " · " + v + "/" + m + " marks"}>
+                  <b>{Math.round((100 * v) / m)}%</b>
+                  <div>
+                    <i style={{ height: (100 * v) / m + "%" }} />
+                  </div>
+                  <small>{day.slice(5)}</small>
+                </div>
+              ))}
+            </div>
+          </article>
+          <div className="graphs">
+            <article>
+              <h3>Scores by topic</h3>
+              {Object.entries(topics).map(([t, [v, m]]) => (
+                <div className="stat" key={t}>
+                  <div className="line">
+                    {t}
+                    <b className="push">
+                      {v}/{m}
+                    </b>
+                  </div>
+                  <progress aria-label={t} value={v} max={m} />
+                </div>
+              ))}
+            </article>
+            <article>
+              <h3>Most frequent mistakes</h3>
+              {!Object.keys(errors).length && <p>No errors tagged.</p>}
+              {Object.entries(errors)
+                .sort((a, b) => b[1] - a[1])
+                .map(([e, n]) => (
+                  <div className="stat" key={e}>
+                    <div className="line">
+                      {e}
+                      <b className="push">
+                        {n} of {attempts.length}
+                      </b>
+                    </div>
+                    <progress aria-label={e} value={n} max={attempts.length} />
+                  </div>
+                ))}
+            </article>
           </div>
-        ))}
-        {Object.entries(errors).map(([e, n]) => (
-          <span className="badge" key={e}>
-            {e} × {n}
-          </span>
-        ))}
+        </>
+      )}
+      <article>
         <h3>Share with an AI tutor</h3>
         <p>Export a JSON report to send yourself. Nothing is uploaded.</p>
         <div className="line">
@@ -448,7 +592,9 @@ function Progress({ bank }: { bank: Bank }) {
             {a.date.slice(0, 10)} · Attempt {a.attemptNumber} · {a.score}/
             {a.available}
           </b>
-          <Text>{refs.get(a.questionKey)!.stem}</Text>
+          <Glossary.Provider value={refs.get(a.questionKey)!.glossary || {}}>
+            <Text>{refs.get(a.questionKey)!.stem}</Text>
+          </Glossary.Provider>
           {a.errors.join(", ")} {notesById.get(a.uid)}
         </article>
       ))}
@@ -456,10 +602,36 @@ function Progress({ bank }: { bank: Bank }) {
   );
 }
 function App() {
-  const [bank, setBank] = useState<Bank>({ questions: [], attempts: [] }),
+  const [bank, setBank] = useState<Bank>({
+      questions: [],
+      attempts: [],
+      packs: [],
+    }),
     [view, go] = useState("Library"),
     [error, fail] = useState(""),
     [notice, notify] = useState("");
+  const [light, setLight] = useState(localStorage.theme === "light");
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = localStorage.theme = light
+      ? "light"
+      : "dark";
+  }, [light]);
+  const [mode, setMode] = useState("Questions"),
+    [amount, setAmount] = useState(""),
+    [minutes, setMinutes] = useState("15");
+  const [single, setSingle] = useState(false),
+    [deadline, setDeadline] = useState(0),
+    [expired, setExpired] = useState(false);
+  const expire = useCallback(() => setExpired(true), []);
+  const returnTo = useRef<{ top: number; id: string } | null>(null);
+  useLayoutEffect(() => {
+    if (view === "Library" && returnTo.current) {
+      const { top, id } = returnTo.current;
+      document.getElementById("card-" + id)?.focus({ preventScroll: true });
+      window.scrollTo(0, top);
+      returnTo.current = null;
+    }
+  }, [view]);
   const [filter, update] = useState<Record<string, string[]>>({}),
     [query, search] = useState(""),
     [lo, min] = useState(""),
@@ -488,9 +660,14 @@ function App() {
     document.addEventListener("pointerdown", closeFilters);
     return () => document.removeEventListener("pointerdown", closeFilters);
   }, []);
+  const enabled = new Set(bank.packs.flatMap((p) => (p.enabled ? p.refs : [])));
   const latest = new Map<string, Q>();
   for (const q of bank.questions)
-    if ((latest.get(q.id)?.revision || 0) < q.revision) latest.set(q.id, q);
+    if (
+      enabled.has(q.id + "@" + q.revision) &&
+      (latest.get(q.id)?.revision || 0) < q.revision
+    )
+      latest.set(q.id, q);
   const all = [...latest.values()];
   const accepts = (name: string, x: string) =>
     !filter[name]?.length || filter[name].includes(x);
@@ -522,18 +699,36 @@ function App() {
     paginate(0);
   }
   function navigate(v: string) {
+    if (v !== "Library" && v !== "Practice") returnTo.current = null;
     go(v);
     fail("");
     notify("");
     window.scrollTo(0, 0);
   }
+  const byTime = mode === "Time";
+  const count = amount === "" ? matches.length : Number(amount);
+  const canBegin =
+    matches.length > 0 &&
+    (byTime
+      ? Number.isInteger(+minutes) && +minutes > 0 && +minutes <= 1440
+      : Number.isInteger(count) && count > 0 && count <= matches.length);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => notify(""), 4500);
+    return () => clearTimeout(timer);
+  }, [notice]);
   function begin(single?: Q) {
+    if (!single && !canBegin) return;
+    setSingle(!!single);
+    setExpired(false);
+    setDeadline(!single && byTime ? Date.now() + Number(minutes) * 60000 : 0);
+    returnTo.current = single ? { id: single.id, top: window.scrollY } : null;
     const qs = single ? [single] : [...matches];
     for (let i = qs.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [qs[i], qs[j]] = [qs[j], qs[i]];
     }
-    setQueue(qs);
+    setQueue(single || byTime ? qs : qs.slice(0, count));
     step(0);
     setSession(crypto.randomUUID());
     navigate("Practice");
@@ -552,7 +747,14 @@ function App() {
             date: new Date().toISOString(),
           }),
         );
-      step(index + 1);
+      if (single) {
+        navigate("Library");
+        return;
+      }
+      if (deadline && Date.now() >= deadline) {
+        setExpired(true);
+        step(queue.length);
+      } else step(index + 1);
       window.scrollTo(0, 0);
     } catch (e) {
       fail(String(e));
@@ -584,7 +786,14 @@ function App() {
         restore(pack);
         return;
       }
-      const data: Payload = { pack, files: {} };
+      const filename = file.webkitRelativePath || file.name;
+      const data: Payload = {
+        pack,
+        filename,
+        name: pack.name ?? filename.replace(/\.json$/i, ""),
+        description: pack.description ?? "Imported from " + filename,
+        files: {},
+      };
       for (const f of files) {
         const path = f.webkitRelativePath.split("/").slice(1).join("/");
         if (/^media\/[\w-]+\.(png|jpe?g)$/.test(path))
@@ -636,12 +845,148 @@ function App() {
     );
   }
   const nav = [
+    ["Start revision", Play],
     ["Library", LibraryBig],
     ["Progress", ChartNoAxesCombined],
     ["Data & backup", Database],
   ] as const;
-  const attempted = new Set(bank.attempts.map((a) => a.id));
+  const attempted = new Map<string, { score: number; max: number }>();
+  const maxMarks = new Map(
+    bank.questions.map((q) => [q.id + "@" + q.revision, q.marks]),
+  );
+  for (const a of bank.attempts) {
+    const max = maxMarks.get(a.id + "@" + a.revision)!,
+      best = attempted.get(a.id);
+    if (!best || a.score / max >= best.score / best.max)
+      attempted.set(a.id, { score: a.score, max });
+  }
   const active = Object.values(filter).flat().length || query || lo || hi;
+  const filters = (
+    <>
+      {" "}
+      <div className="search">
+        <Search />
+        <input
+          aria-label="Search questions"
+          placeholder="Search questions…"
+          value={query}
+          onChange={(e) => {
+            search(e.target.value);
+            paginate(0);
+          }}
+        />
+      </div>
+      <div className="line filters">
+        <SlidersHorizontal />
+        {[...Object.keys(fields), "Marks"].map((name) => {
+          const values =
+            name === "Marks"
+              ? []
+              : unique(
+                  all
+                    .filter(
+                      (q) =>
+                        !["Topic", "Subtopic"].includes(name) ||
+                        accepts("Subject", q.subject),
+                    )
+                    .flatMap(fields[name]),
+                );
+          if (
+            name === "Marks"
+              ? new Set(all.map((q) => q.marks)).size < 2
+              : !filter[name]?.length &&
+                (!values.length ||
+                  (values.length === 1 &&
+                    all.every((q) => fields[name](q).includes(values[0]))))
+          )
+            return null;
+          return (
+            <details
+              key={name}
+              name="filters"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") e.currentTarget.open = false;
+              }}
+            >
+              <summary
+                className={
+                  filter[name]?.length || (name === "Marks" && (lo || hi))
+                    ? "selected"
+                    : ""
+                }
+              >
+                {name} {filter[name]?.length || ""}
+                <ChevronDown size={14} />
+              </summary>
+              <section>
+                {name === "Marks" ? (
+                  <div className="line">
+                    <input
+                      aria-label="Minimum marks"
+                      placeholder="Min"
+                      type="number"
+                      min={1}
+                      value={lo}
+                      onChange={(e) => {
+                        min(e.target.value);
+                        paginate(0);
+                      }}
+                    />
+                    –
+                    <input
+                      aria-label="Maximum marks"
+                      placeholder="Max"
+                      type="number"
+                      min={1}
+                      value={hi}
+                      onChange={(e) => {
+                        max(e.target.value);
+                        paginate(0);
+                      }}
+                    />
+                  </div>
+                ) : (
+                  values.map((v) => (
+                    <label key={v}>
+                      <input
+                        type="checkbox"
+                        checked={!!filter[name]?.includes(v)}
+                        onChange={() => {
+                          update({
+                            ...filter,
+                            ...(name === "Subject"
+                              ? { Topic: [], Subtopic: [] }
+                              : name === "Topic"
+                                ? { Subtopic: [] }
+                                : {}),
+                            [name]: toggle(filter[name] || [], v),
+                          });
+                          paginate(0);
+                        }}
+                      />
+                      {v}
+                    </label>
+                  ))
+                )}
+                <button
+                  onClick={(e) => {
+                    e.currentTarget.closest("details")!.open = false;
+                  }}
+                >
+                  Done
+                </button>
+              </section>
+            </details>
+          );
+        })}
+        {!!active && (
+          <button className="plain" onClick={reset}>
+            Clear all
+          </button>
+        )}
+      </div>
+    </>
+  );
   return (
     <>
       <aside>
@@ -654,7 +999,9 @@ function App() {
           <button
             key={v}
             className={
-              view === v || (v === "Library" && view === "Practice")
+              view === v ||
+              (v === (single ? "Library" : "Start revision") &&
+                view === "Practice")
                 ? "current"
                 : ""
             }
@@ -664,9 +1011,10 @@ function App() {
             {v}
           </button>
         ))}
-        <div className="local">
-          <HardDrive /> Stored locally
-        </div>
+        <button className="local" onClick={() => setLight(!light)}>
+          {light ? <Moon /> : <Sun />}
+          {light ? "Dark theme" : "Light theme"}
+        </button>
       </aside>
       <main>
         <div className="wrap">
@@ -676,7 +1024,93 @@ function App() {
               <button onClick={() => fail("")}>Dismiss</button>
             </div>
           )}
-          {notice && <p className="selected">{notice}</p>}
+          {notice && (
+            <p role="status" className="selected toast">
+              {notice}
+            </p>
+          )}
+          {view === "Start revision" && (
+            <>
+              <h1>Start revision</h1>
+              <div className="hero">
+                <div>
+                  <h2>{matches.length} matching questions</h2>
+                  <p>Each question appears once, in a shuffled order.</p>
+                </div>
+                <img src="./study.svg" alt="" />
+              </div>
+              <article>
+                <h3>Choose your questions</h3>
+                {filters}
+              </article>
+              <article>
+                <h3>Set your goal</h3>
+                <div className="line">
+                  {["Questions", "Time"].map((m) => (
+                    <button
+                      key={m}
+                      aria-pressed={mode === m}
+                      className={mode === m ? "selected" : ""}
+                      onClick={() => setMode(m)}
+                    >
+                      {m === "Time" ? <Timer /> : <BookOpen />}
+                      {m}
+                    </button>
+                  ))}
+                </div>
+                <div className="goal">
+                  {byTime ? (
+                    <>
+                      <label>
+                        Minutes{" "}
+                        <input
+                          type="number"
+                          min={1}
+                          max={1440}
+                          value={minutes}
+                          onChange={(e) => setMinutes(e.target.value)}
+                        />
+                      </label>
+                      <p>
+                        Stop when time runs out or the pool is exhausted. You
+                        can finish marking the current question.
+                      </p>
+                    </>
+                  ) : (
+                    <label>
+                      Number of questions{" "}
+                      <input
+                        type="number"
+                        min={1}
+                        max={matches.length}
+                        placeholder={String(matches.length)}
+                        value={amount}
+                        onChange={(e) => setAmount(e.target.value)}
+                      />{" "}
+                      of {matches.length}
+                    </label>
+                  )}
+                </div>
+                {!canBegin && (
+                  <p>
+                    {!matches.length
+                      ? "No questions match. Check your filters and enabled banks."
+                      : byTime
+                        ? "Choose 1–1440 whole minutes."
+                        : "Choose a whole number within the available range."}
+                  </p>
+                )}
+                <button
+                  disabled={!canBegin}
+                  className="primary"
+                  onClick={() => begin()}
+                >
+                  <Shuffle />
+                  Begin
+                </button>
+              </article>
+            </>
+          )}
           {view === "Library" && (
             <>
               <header>
@@ -689,138 +1123,7 @@ function App() {
                   Import questions
                 </button>
               </header>
-              <div className="hero">
-                <div>
-                  <h2>Ready to practise?</h2>
-                  <p>
-                    Shuffle {matches.length}{" "}
-                    {matches.length === 1 ? "question" : "questions"} from your
-                    selection.
-                  </p>
-                  <button
-                    className="primary"
-                    disabled={!matches.length}
-                    onClick={() => begin()}
-                  >
-                    <Shuffle />
-                    Start practice
-                  </button>
-                </div>
-                <img src="./study.svg" alt="" />
-              </div>
-              <div className="search">
-                <Search />
-                <input
-                  aria-label="Search questions"
-                  placeholder="Search questions…"
-                  value={query}
-                  onChange={(e) => {
-                    search(e.target.value);
-                    paginate(0);
-                  }}
-                />
-              </div>
-              <div className="line filters">
-                <SlidersHorizontal />
-                {[...Object.keys(fields), "Marks"].map((name) => {
-                  const values =
-                    name === "Marks"
-                      ? []
-                      : unique(
-                          all
-                            .filter(
-                              (q) =>
-                                !["Topic", "Subtopic"].includes(name) ||
-                                accepts("Subject", q.subject),
-                            )
-                            .flatMap(fields[name]),
-                        );
-                  return (
-                    <details
-                      key={name}
-                      name="filters"
-                      onKeyDown={(e) => {
-                        if (e.key === "Escape") e.currentTarget.open = false;
-                      }}
-                    >
-                      <summary
-                        className={
-                          filter[name]?.length ||
-                          (name === "Marks" && (lo || hi))
-                            ? "selected"
-                            : ""
-                        }
-                      >
-                        {name} {filter[name]?.length || ""}
-                        <ChevronDown size={14} />
-                      </summary>
-                      <section>
-                        {name === "Marks" ? (
-                          <div className="line">
-                            <input
-                              aria-label="Minimum marks"
-                              placeholder="Min"
-                              type="number"
-                              min={1}
-                              value={lo}
-                              onChange={(e) => {
-                                min(e.target.value);
-                                paginate(0);
-                              }}
-                            />
-                            –
-                            <input
-                              aria-label="Maximum marks"
-                              placeholder="Max"
-                              type="number"
-                              min={1}
-                              value={hi}
-                              onChange={(e) => {
-                                max(e.target.value);
-                                paginate(0);
-                              }}
-                            />
-                          </div>
-                        ) : (
-                          values.map((v) => (
-                            <label key={v}>
-                              <input
-                                type="checkbox"
-                                checked={!!filter[name]?.includes(v)}
-                                onChange={() => {
-                                  update({
-                                    ...filter,
-                                    ...(name === "Subject"
-                                      ? { Topic: [], Subtopic: [] }
-                                      : name === "Topic"
-                                        ? { Subtopic: [] }
-                                        : {}),
-                                    [name]: toggle(filter[name] || [], v),
-                                  });
-                                  paginate(0);
-                                }}
-                              />
-                              {v}
-                            </label>
-                          ))
-                        )}
-                        <button
-                          onClick={(e) => {
-                            e.currentTarget.closest("details")!.open = false;
-                          }}
-                        >
-                          Done
-                        </button>
-                      </section>
-                    </details>
-                  );
-                })}
-                {!!active && (
-                  <button className="plain" onClick={reset}>
-                    Clear all
-                  </button>
-                )}
-              </div>
+              {filters}{" "}
               <header>
                 <h3>
                   {matches.length}{" "}
@@ -830,14 +1133,28 @@ function App() {
                   {matches.filter((q) => attempted.has(q.id)).length} attempted
                 </small>
               </header>
-              {!matches.length && (
+              {!all.length ? (
                 <article>
-                  No questions match.{" "}
-                  <button onClick={reset}>Reset filters</button>
+                  No banks loaded.{" "}
+                  <button onClick={() => navigate("Data & backup")}>
+                    Manage banks
+                  </button>
                 </article>
+              ) : (
+                !matches.length && (
+                  <article>
+                    No questions match.{" "}
+                    <button onClick={reset}>Reset filters</button>
+                  </article>
+                )
               )}
               {matches.slice(page * 10, page * 10 + 10).map((q) => (
-                <button className="card" key={q.id} onClick={() => begin(q)}>
+                <button
+                  className="card"
+                  id={"card-" + q.id}
+                  key={q.id}
+                  onClick={() => begin(q)}
+                >
                   <div>
                     <div className="line">
                       <Subject q={q} />
@@ -846,14 +1163,23 @@ function App() {
                       </small>
                     </div>
                     <div className="excerpt">
-                      <Text>{q.stem}</Text>
+                      <Glossary.Provider value={q.glossary || {}}>
+                        <Text>{q.stem}</Text>
+                      </Glossary.Provider>
                     </div>
                     <small>
                       {types[q.type]} &nbsp; · &nbsp; {origin(q)}
                     </small>
                   </div>
                   <b className="push">
-                    {q.marks} {q.marks === 1 ? "mark" : "marks"}
+                    {attempted.has(q.id) ? (
+                      <span className="best">
+                        <Check size={16} /> Best {attempted.get(q.id)!.score}/
+                        {attempted.get(q.id)!.max}
+                      </span>
+                    ) : (
+                      q.marks + (q.marks === 1 ? " mark" : " marks")
+                    )}
                   </b>
                   <ChevronRight />
                 </button>
@@ -881,14 +1207,31 @@ function App() {
                   <ArrowLeft />
                   Library
                 </button>
+                {deadline > 0 && q && (
+                  <Countdown deadline={deadline} expire={expire} />
+                )}
                 {q && (
                   <b>
                     Question {index + 1} of {queue.length}
                   </b>
                 )}
               </header>
+              {expired && q && (
+                <p className="selected">
+                  Time’s up. Finish marking this question or skip it to end the
+                  session.
+                </p>
+              )}
               {q ? (
-                <Practice key={q.id} q={q} finish={finish} />
+                <Glossary.Provider value={q.glossary || {}}>
+                  <Practice
+                    single={single}
+                    expired={expired}
+                    key={session + index.toString()}
+                    q={q}
+                    finish={finish}
+                  />
+                </Glossary.Provider>
               ) : (
                 <article>
                   <h2>Session complete</h2>
@@ -903,7 +1246,9 @@ function App() {
                     >
                       Review progress
                     </button>
-                    <button onClick={() => begin()}>Reshuffle selection</button>
+                    <button onClick={() => navigate("Start revision")}>
+                      New session
+                    </button>
                   </div>
                 </article>
               )}
@@ -914,6 +1259,48 @@ function App() {
             <>
               <h1>Data & backup</h1>
               <article>
+                <h2>Question banks</h2>
+                <p>
+                  Enabled banks appear in the library and revision sessions.
+                  Your history stays available for every bank.
+                </p>
+                {bank.packs.map((p) => (
+                  <div className="pack" key={p.key}>
+                    <div>
+                      <strong>{p.name}</strong>
+                      <p>{p.description}</p>
+                      <small>
+                        {p.filename} ·{" "}
+                        {new Set(p.refs.map((r) => r.split("@")[0])).size}{" "}
+                        {p.refs.length === 1 ? "question" : "questions"}
+                      </small>
+                    </div>
+                    <label>
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        aria-label={p.name}
+                        checked={p.enabled}
+                        onChange={async (e) => {
+                          try {
+                            setBank(
+                              await window.bank("toggle", {
+                                key: p.key,
+                                enabled: e.target.checked,
+                              }),
+                            );
+                            reset();
+                          } catch (err) {
+                            fail(String(err));
+                          }
+                        }}
+                      />
+                      {p.enabled ? "Loaded" : "Off"}
+                    </label>
+                  </div>
+                ))}
+              </article>
+              <article>
                 <h2>Import questions</h2>
                 <p>
                   Choose a JSON pack or a folder with questions.json and a media
@@ -923,23 +1310,52 @@ function App() {
                   {picker("Choose JSON")}
                   {picker("Choose folder", true)}
                 </div>
-                {!!preview.length && (
+                {!!preview.length && payload && (
                   <>
-                    <h3>{preview.length} questions reviewed for structure</h3>
+                    <h3>
+                      {preview.length} questions · {payload.filename}
+                    </h3>
+                    <label>
+                      Bank name
+                      <input
+                        className="full"
+                        value={payload.name}
+                        onChange={(e) =>
+                          setPack({ ...payload, name: e.target.value })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Description
+                      <textarea
+                        value={payload.description}
+                        onChange={(e) =>
+                          setPack({ ...payload, description: e.target.value })
+                        }
+                      />
+                    </label>
                     {preview.map(({ q, status, duplicate }) => (
-                      <details key={q.id}>
-                        <summary>
-                          {status} · {q.id}{" "}
-                          {duplicate && " · Possible duplicate"}
-                        </summary>
-                        <Stem q={q} />
-                        {q.options.map((o, i) => (
-                          <Text key={i}>{"ABCD"[i] + ". " + o}</Text>
-                        ))}
-                        <Solution q={q} />
-                      </details>
+                      <Glossary.Provider key={q.id} value={q.glossary || {}}>
+                        <details>
+                          <summary>
+                            {status} · {q.id}{" "}
+                            {duplicate && " · Possible duplicate"}
+                          </summary>
+                          <Stem q={q} />
+                          {q.options.map((o, i) => (
+                            <Text key={i}>{"ABCD"[i] + ". " + o}</Text>
+                          ))}
+                          <Solution q={q} />
+                        </details>
+                      </Glossary.Provider>
                     ))}
-                    <button className="primary" onClick={commit}>
+                    <button
+                      disabled={
+                        !payload.name.trim() || !payload.description.trim()
+                      }
+                      className="primary"
+                      onClick={commit}
+                    >
                       Confirm import
                     </button>
                   </>

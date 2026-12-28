@@ -238,6 +238,19 @@
               }
             },
             "minItems": 1
+          },
+          "glossary": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "maxProperties": 50
           }
         },
         "allOf": [
@@ -354,6 +367,14 @@
         ]
       },
       "minItems": 1
+    },
+    "name": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "description": {
+      "type": "string",
+      "pattern": "\\S"
     }
   }
 }

@@ -6,6 +6,9 @@ function open(file) {
   db.exec(`CREATE TABLE IF NOT EXISTS questions(id TEXT, revision INTEGER, body TEXT NOT NULL, PRIMARY KEY(id,revision));
  CREATE INDEX IF NOT EXISTS subjects ON questions(json_extract(body,'$.subject'),json_extract(body,'$.board'));
  CREATE TABLE IF NOT EXISTS attempts(uid TEXT PRIMARY KEY,id TEXT,revision INTEGER,body TEXT NOT NULL,FOREIGN KEY(id,revision) REFERENCES questions(id,revision));`);
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS packs(key TEXT PRIMARY KEY, body TEXT NOT NULL)",
+  );
   const rows = (table) =>
     db
       .prepare("SELECT body FROM " + table + " ORDER BY rowid")
@@ -14,6 +17,7 @@ function open(file) {
   const read = () => ({
     questions: rows("questions"),
     attempts: rows("attempts"),
+    packs: rows("packs"),
   });
   function transaction(work) {
     db.exec("BEGIN IMMEDIATE");
@@ -88,6 +92,83 @@ function open(file) {
       JSON.stringify(a),
     );
   }
+
+  const starter = require("./starter.json");
+  const ref = (q) => q.id + "@" + q.revision;
+  function putPack(pack) {
+    if (
+      ![pack.key, pack.name, pack.filename, pack.description].every(
+        (v) => typeof v === "string" && v.trim(),
+      ) ||
+      typeof pack.enabled !== "boolean" ||
+      !Array.isArray(pack.refs) ||
+      !pack.refs.length ||
+      new Set(pack.refs).size !== pack.refs.length ||
+      !pack.refs.every((r) => typeof r === "string")
+    )
+      throw Error("Invalid bank metadata");
+    db.prepare(
+      "INSERT INTO packs VALUES(?,?) ON CONFLICT(key) DO UPDATE SET body=excluded.body",
+    ).run(pack.key, JSON.stringify(pack));
+  }
+  function register({ pack, filename, name, description }, questions) {
+    const bundled =
+      pack === starter ||
+      (filename === "starter.json" && isDeepStrictEqual(pack, starter));
+    filename ||= bundled ? "starter.json" : "questions.json";
+    const refs = questions.map(ref);
+    const key = bundled
+      ? "starter"
+      : JSON.stringify([filename, questions.map((q) => q.id).sort()]);
+    putPack({
+      key,
+      filename,
+      refs,
+      enabled: true,
+      name: name || pack.name || filename.replace(/\.json$/i, ""),
+      description:
+        description ||
+        pack.description ||
+        [...new Set(questions.map((q) => q.subject))].join(", ") + " questions",
+    });
+  }
+  // The original database kept no file names. Recover the examples separately
+  // and retain every other question under one switch, including custom edits.
+  function migrate() {
+    const old = rows("questions");
+    const examples = [],
+      legacy = [];
+    for (const q of validate(starter)) {
+      const current = old
+        .filter((x) => x.id === q.id)
+        .sort((a, b) => b.revision - a.revision)[0];
+      if (!current && old.length) continue;
+      if (
+        current &&
+        !isDeepStrictEqual(current, q) &&
+        !(
+          current.revision === 1 &&
+          current.stem === q.stem &&
+          current.origin === "ai_generated"
+        )
+      )
+        continue;
+      if (!current || current.revision < q.revision) insert(q);
+      examples.push(q);
+    }
+    const ids = new Set(examples.map((q) => q.id));
+    for (const q of old) if (!ids.has(q.id)) legacy.push(ref(q));
+    if (examples.length) register({ pack: starter }, examples);
+    if (legacy.length)
+      putPack({
+        key: "legacy",
+        name: "Earlier imports",
+        filename: "Original files unknown",
+        description: "Questions imported before file tracking was added.",
+        enabled: true,
+        refs: legacy,
+      });
+  }
   function run(op, data) {
     switch (op) {
       case "read":
@@ -95,11 +176,22 @@ function open(file) {
       case "preview":
         return review(data);
       case "import":
-        transaction(() =>
-          review(data).forEach(({ q, status }) => {
+        transaction(() => {
+          const items = review(data);
+          for (const { q, status } of items)
             if (status !== "Unchanged") insert(q);
-          }),
-        );
+          register(
+            data,
+            items.map((item) => item.q),
+          );
+        });
+        break;
+      case "toggle":
+        transaction(() => {
+          const pack = rows("packs").find((p) => p.key === data.key);
+          if (!pack) throw Error("Unknown question bank");
+          putPack({ ...pack, enabled: data.enabled });
+        });
         break;
       case "save":
         save(data);
@@ -112,7 +204,9 @@ function open(file) {
             !Array.isArray(data.attempts)
           )
             throw Error("Invalid backup");
-          db.exec("DELETE FROM attempts; DELETE FROM questions");
+          db.exec(
+            "DELETE FROM packs; DELETE FROM attempts; DELETE FROM questions",
+          );
           for (const item of data.questions) {
             const { images, ...q } = item;
             const files = Object.fromEntries(
@@ -121,6 +215,19 @@ function open(file) {
             insert(validate({ schemaVersion: 1, questions: [q] }, files)[0]);
           }
           data.attempts.forEach(save);
+          if (data.packs === undefined) migrate();
+          else {
+            if (!Array.isArray(data.packs) || !data.packs.length)
+              throw Error("Missing banks");
+            const valid = new Set(data.questions.map(ref));
+            for (const p of data.packs) {
+              if (!p.refs.every((r) => valid.has(r)))
+                throw Error("Missing question in backup");
+              putPack(p);
+            }
+            if (rows("packs").length !== data.packs.length)
+              throw Error("Duplicate bank");
+          }
         });
         break;
       default:
@@ -128,8 +235,7 @@ function open(file) {
     }
     return read();
   }
-  if (!db.prepare("SELECT 1 FROM questions LIMIT 1").get())
-    run("import", { pack: require("./starter.json") });
+  if (!db.prepare("SELECT 1 FROM packs LIMIT 1").get()) transaction(migrate);
   return { run, close: () => db.close() };
 }
 module.exports = open;
