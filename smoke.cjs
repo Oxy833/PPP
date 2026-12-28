@@ -41,11 +41,14 @@ async function smoke() {
       await p.locator(".filters summary").filter({ hasText: "Origin" }).count(),
       0,
     );
+    assert.equal(await p.locator("abbr").count(), 0);
     await click("Start revision");
     await p.getByLabel("Number of questions").fill("2");
     await capture("setup");
     await click("Begin");
     await click("Question 1 of 2");
+    await p.locator(".steps button").nth(1).click();
+    await p.locator(".steps button").first().click();
     await click("Skip");
     await click("Question 2 of 2");
     await click("Skip");
@@ -62,12 +65,71 @@ async function smoke() {
     await click("Skip");
     await p.getByText("Session complete").waitFor();
     await p.reload();
-    await click("Subject");
+    await click("Start revision");
+    await click("Time");
+    await click("At the end of the set");
+    await p.getByLabel("Minutes").fill("1");
+    await p.getByPlaceholder("Search question text…").fill("derivative");
+    await click("Begin");
+    await p.locator(".option").nth(1).click();
+    assert.equal(await p.locator("abbr,.solution").count(), 0);
+    await click("Next question");
+    await click("Keep working");
+    assert.equal(
+      await p.locator(".option").nth(1).getAttribute("aria-pressed"),
+      "true",
+    );
+    await click("Finish set");
+    await click("Submit & review");
+    await p.locator(".solution").waitFor();
+    assert.equal(await p.getByRole("timer").count(), 0);
+    await click("Skip without saving");
+    await click("New session");
+    await p.getByPlaceholder("Search question text…").fill("momentum");
+    await click("Begin");
+    await click("Mark attempted");
+    await p.evaluate(() => {
+      const now = Date.now();
+      Date.now = () => now + 61000;
+    });
+    await p.getByText(/Time’s up/).waitFor();
+    await p.locator(".solution").waitFor();
+    await click("Skip without saving");
+    await p.reload();
+    await click("Topic");
+    await p
+      .locator(".filters>details[open] .group summary")
+      .filter({ hasText: "Further Maths" })
+      .click();
+    await p
+      .locator(".filters>details[open] label")
+      .filter({ hasText: "Matrices" })
+      .click();
+    await p.locator(".filters>details[open] button").click();
+    assert.equal(await p.locator(".card").count(), 1);
+    await click("Clear all");
+    await click("Module");
+    await p
+      .locator(".filters>details[open] .group summary")
+      .filter({ hasText: "Further Maths" })
+      .click();
+    await p
+      .locator(".filters>details[open] .group label")
+      .filter({ hasText: "Core pure mathematics" })
+      .click();
+    await p.locator(".filters>details[open] button").click();
+    assert.equal(await p.locator(".card").count(), 2);
+    await click("Clear all");
+    await p
+      .locator(".filters>details>summary")
+      .filter({ hasText: "Subject" })
+      .click();
     await p.locator(".filters label").filter({ hasText: "Physics" }).click();
-    await click("Done");
+    await p.locator(".filters>details[open] button").click();
     assert.equal(await p.locator(".card").count(), 3);
     await click("Clear all");
     await p.locator(".card").nth(1).click();
+    assert.equal(await p.locator("abbr").count(), 0);
     await p.locator(".option").nth(1).click();
     await click("Check answer");
     await click("How to recognise the method");
@@ -83,7 +145,7 @@ async function smoke() {
       "Mark scheme",
     );
     await click("Save & return");
-    await p.getByText("Best 1/1").waitFor();
+    await p.locator(".best").filter({ hasText: "1/1" }).waitFor();
     await p.locator(".card").first().click();
     await click("Reveal answer");
     await p.locator("input[type=number]").fill("1");
@@ -148,7 +210,7 @@ async function smoke() {
     await p.getByText("2 / 3", { exact: true }).waitFor();
     await click("Library");
     const last = p.locator(".card").last();
-    await last.scrollIntoViewIfNeeded();
+    await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     const top = await p.evaluate(() => scrollY);
     assert(top > 0);
     for (const score of ["2", "1"]) {
@@ -156,7 +218,7 @@ async function smoke() {
       await click("Reveal answer");
       await p.locator("input[type=number]").fill(score);
       await click("Save & return");
-      await p.getByText("Best 2/2").waitFor();
+      await p.locator(".best").filter({ hasText: "2/2" }).waitFor();
       assert.equal(await p.evaluate(() => scrollY), top);
     }
     await click("Data & backup");
@@ -189,8 +251,50 @@ async function smoke() {
     await p.getByText("1 question", { exact: true }).waitFor();
     assert.equal(await p.locator(".filters summary").count(), 0);
     await p.locator(".card").click();
+    assert.equal(await p.locator("abbr").count(), 0);
+    await click("Reveal answer");
     await p.locator("abbr").filter({ hasText: "ball" }).focus();
     await p.getByText("A round object.").waitFor();
+    await click("Data & backup");
+    const large = {
+      ...sample,
+      name: "Navigation",
+      questions: Array.from({ length: 19 }, (_, i) => ({
+        ...sample.questions[0],
+        id: "nav-" + i,
+      })),
+    };
+    await p
+      .locator("input[type=file]")
+      .first()
+      .setInputFiles({
+        name: "nav.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(large)),
+      });
+    await click("Confirm import");
+    await click("Question pack imported");
+    await click("Start revision");
+    await p.getByLabel("Number of questions").fill("19");
+    await click("Begin");
+    const dots = p.locator(".steps button");
+    assert.equal(await dots.count(), 19);
+    await dots.last().click();
+    await click("Reveal answer");
+    await p.locator(".scoring input").fill("2");
+    await dots.first().click();
+    assert.equal(await p.locator(".solution").count(), 0);
+    await dots.last().click();
+    assert.equal(await p.locator(".scoring input").inputValue(), "2");
+    await click("Save & continue");
+    await dots.last().click();
+    await p.getByText("Saved · 2 / 2").waitFor();
+    await click("Start revision");
+    await p.getByLabel("Number of questions").fill("20");
+    await click("Begin");
+    await p.locator(".steps select").selectOption("19");
+    await p.getByText("Question 20 of 20").waitFor();
+    assert.equal(await dots.count(), 0);
     console.log("Electron smoke passed");
   } finally {
     await app.close();

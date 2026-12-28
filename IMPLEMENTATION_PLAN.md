@@ -52,9 +52,11 @@ Replace the bracketed inputs. The example is a proposed import contract. Once th
 
 ```text
 Prepare [COUNT] A-level questions for [BOARD AND SPECIFICATION], [SUBJECT],
-[TOPIC / SUBTOPICS], [TYPES AND MARK RANGE]. Use batch ID [UNIQUE BATCH ID].
+[MODULE / TOPICS], [TYPES AND MARK RANGE]. Use batch ID [UNIQUE BATCH ID].
 Mode is [ai_generated or past_paper]. Inputs are [SOURCE MATERIAL OR NONE].
-Use the provided schema and vocabulary when supplied.
+Use the provided schema and vocabulary when supplied. Store each module in
+topics[].topic and the more specific topic in topics[].subtopic. Use the
+subject name "Further Maths" for further mathematics.
 
 Return one UTF-8 JSON object only, without Markdown fences or commentary.
 Use this exact shape, replacing the example content and extending questions

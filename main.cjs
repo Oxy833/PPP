@@ -5,7 +5,7 @@ app.whenReady().then(() => {
     path.join(app.getPath("userData"), "revision.sqlite"),
   );
   const win = new BrowserWindow({
-    backgroundColor: "#10131d",
+    backgroundColor: "#111414",
     width: 1300,
     height: 880,
     minWidth: 780,

@@ -228,6 +228,7 @@ function open(file) {
             if (rows("packs").length !== data.packs.length)
               throw Error("Duplicate bank");
           }
+          extendStarter();
         });
         break;
       default:
@@ -236,6 +237,31 @@ function open(file) {
     return read();
   }
   if (!db.prepare("SELECT 1 FROM packs LIMIT 1").get()) transaction(migrate);
+  // Extend only the bundled bank. Preserve its switch and all existing revisions.
+  function extendStarter() {
+    const bundled = rows("packs").find((p) => p.key === "starter");
+    if (!bundled) return;
+    const additions = validate(starter).filter(
+      (q) =>
+        q.id.startsWith("papertrail-fm-") && !bundled.refs.includes(ref(q)),
+    );
+    for (const q of additions) {
+      const old = db
+        .prepare("SELECT body FROM questions WHERE id=? AND revision=?")
+        .get(q.id, q.revision);
+      if (old && !isDeepStrictEqual(JSON.parse(old.body), q)) continue;
+      if (!old) insert(q);
+      bundled.refs.push(ref(q));
+    }
+    if (additions.length)
+      putPack({
+        ...bundled,
+        description: bundled.description.startsWith("Eight worked examples")
+          ? starter.description
+          : bundled.description,
+      });
+  }
+  transaction(extendStarter);
   return { run, close: () => db.close() };
 }
 module.exports = open;

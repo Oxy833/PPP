@@ -24,8 +24,15 @@ import {
   Leaf,
   FlaskConical,
   Radical,
+  Sigma,
   BookOpen,
   Layers,
+  X,
+  Calculator,
+  ListChecks,
+  PenLine,
+  CircleCheck,
+  ArrowRight,
   Download,
   Check,
   SlidersHorizontal,
@@ -34,6 +41,7 @@ import {
   Moon,
   Timer,
 } from "lucide-react";
+import "@fontsource-variable/inter/index.css";
 import "./style.css";
 import { Glossary, Term, useTerms } from "./glossary";
 
@@ -137,6 +145,7 @@ function Subject({ q }: { q: Q }) {
         Biology: Leaf,
         Chemistry: FlaskConical,
         Mathematics: Radical,
+        "Further Maths": Sigma,
       } as Record<string, typeof Atom>
     )[q.subject] || BookOpen;
   return (
@@ -233,161 +242,456 @@ function Countdown({
     </b>
   );
 }
-function Practice({
+type Draft = {
+  choice: string | null;
+  attempted: boolean;
+  open: boolean;
+  score: string;
+  errors: string[];
+  note: string;
+  status: "pending" | "skipped" | "saved";
+};
+function blank(): Draft {
+  return {
+    choice: null,
+    attempted: false,
+    open: false,
+    score: "",
+    errors: [],
+    note: "",
+    status: "pending",
+  };
+}
+function suggested(q: Q, choice: string | null) {
+  return choice ? String(choice === q.correctOption ? q.marks : 0) : "";
+}
+function Session({
+  queue,
+  session,
   single,
-  expired,
-  q,
-  finish,
+  deadline,
+  deferred,
+  navigate,
+  onSave,
 }: {
-  q: Q;
+  queue: Q[];
+  session: string;
   single: boolean;
-  expired: boolean;
-  finish: (a?: Partial<Attempt>) => Promise<void>;
+  deadline: number;
+  deferred: boolean;
+  navigate: (v: string) => void;
+  onSave: (a: Attempt) => Promise<void>;
 }) {
-  const [choice, pick] = useState<string | null>(null),
-    [open, reveal] = useState(false),
-    [score, mark] = useState(""),
-    [errors, setErrors] = useState<string[]>([]),
-    [note, write] = useState(""),
-    [busy, setBusy] = useState(false);
+  const [drafts, setDrafts] = useState(() => queue.map(blank));
+  const [index, step] = useState(0);
+  const [phase, setPhase] = useState<"work" | "confirm" | "review" | "done">(
+    "work",
+  );
+  const [expired, setExpired] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const expire = useCallback(() => setExpired(true), []);
+  const atEnd = deferred && (phase === "work" || phase === "confirm");
+  const q = queue[index],
+    d = drafts[index];
+  const saved = drafts.filter((x) => x.status === "saved");
+  const answered = drafts.filter((x) => x.attempted).length;
+  const open = d.open || phase === "review";
+  function edit(patch: Partial<Draft>) {
+    setDrafts((prev) =>
+      prev.map((x, i) => (i === index ? { ...x, ...patch } : x)),
+    );
+  }
+  function jump(i: number) {
+    if (busy) return;
+    step(i);
+    window.scrollTo(0, 0);
+    if (phase === "confirm") setPhase("work");
+  }
+  function submit() {
+    setDrafts((prev) =>
+      prev.map((x, i) => ({
+        ...x,
+        status: "pending",
+        score: suggested(queue[i], x.choice),
+      })),
+    );
+    setPhase("review");
+    step(0);
+    window.scrollTo(0, 0);
+  }
   useEffect(() => {
-    if (expired && !open && choice) {
-      mark(choice === q.correctOption ? String(q.marks) : "0");
-      reveal(true);
+    if (!expired || phase === "done" || phase === "review") return;
+    if (deferred) submit();
+    else if (!d.open && d.choice)
+      edit({ score: suggested(q, d.choice), open: true });
+  }, [expired]);
+  function advance(next: Draft[], pending: (x: Draft) => boolean) {
+    for (let n = 1; n < queue.length; n++) {
+      const i = (index + n) % queue.length;
+      if (pending(next[i])) {
+        jump(i);
+        return;
+      }
     }
-  }, [expired, open, choice, q]);
+    if (atEnd) setPhase("confirm");
+    else setPhase("done");
+    window.scrollTo(0, 0);
+  }
+  function record(attempted: boolean) {
+    const next = drafts.map((x, i) =>
+      i === index
+        ? {
+            ...x,
+            choice: attempted ? x.choice : null,
+            attempted,
+            status: attempted ? ("pending" as const) : ("skipped" as const),
+          }
+        : x,
+    );
+    setDrafts(next);
+    advance(next, (x) => !x.attempted && x.status === "pending");
+  }
+  async function finish(save = false) {
+    if (busy) return;
+    if (save && d.status !== "saved") {
+      setBusy(true);
+      try {
+        await onSave({
+          uid: crypto.randomUUID(),
+          session,
+          id: q.id,
+          revision: q.revision,
+          date: new Date().toISOString(),
+          choice: d.choice,
+          score: +d.score,
+          errors: +d.score === q.marks ? [] : d.errors,
+          note: d.note,
+        });
+      } catch {
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+    if (single) {
+      navigate("Library");
+      return;
+    }
+    const next = drafts.map((x, i): Draft =>
+      i === index
+        ? { ...x, status: save || x.status === "saved" ? "saved" : "skipped" }
+        : x,
+    );
+    setDrafts(next);
+    if (!deferred && deadline && Date.now() >= deadline) {
+      setPhase("done");
+      window.scrollTo(0, 0);
+    } else advance(next, (x) => x.status === "pending");
+  }
   const valid =
-    score !== "" &&
-    Number.isInteger(+score) &&
-    +score >= 0 &&
-    +score <= q.marks;
+    d.score !== "" &&
+    Number.isInteger(+d.score) &&
+    +d.score >= 0 &&
+    +d.score <= q.marks;
+  const closed = d.status === "saved";
+  const reviewing = phase === "review";
+  const missed = reviewing && !d.attempted;
   return (
-    <article>
-      <Stem q={q} />
-      {q.options.map((o, i) => {
-        const k = "ABCD"[i];
-        return (
+    <div className="reading">
+      <header className="session-head">
+        <button className="plain" onClick={() => navigate("Library")}>
+          <ArrowLeft />
+          Library
+        </button>
+        {phase !== "done" && (
+          <b>
+            Question {index + 1} of {queue.length}
+          </b>
+        )}
+        {deadline > 0 && !reviewing && phase !== "done" && (
+          <Countdown deadline={deadline} expire={expire} />
+        )}
+        {reviewing && (
+          <span className="badge">Review · {saved.length} marked</span>
+        )}
+        {atEnd && phase === "work" && (
           <button
-            key={k}
-            className={
-              "option " +
-              (open && q.correctOption === k
-                ? "right"
-                : choice === k
-                  ? "selected"
-                  : "")
-            }
-            disabled={open || expired}
-            aria-pressed={choice === k}
-            onClick={() => pick(k)}
-          >
-            <b>{k}</b>
-            <Text>{o}</Text>
-            {choice === k && <Check />}
-          </button>
-        );
-      })}
-      {!open ? (
-        <footer>
-          <button onClick={() => finish()}>Skip</button>
-          <button
-            className="primary"
-            disabled={!!q.options.length && !choice}
             onClick={() => {
-              if (choice)
-                mark(choice === q.correctOption ? String(q.marks) : "0");
-              reveal(true);
+              setPhase("confirm");
+              window.scrollTo(0, 0);
             }}
           >
-            {choice ? "Check answer" : "Reveal answer"}
+            Finish set
           </button>
-        </footer>
-      ) : (
-        <>
-          {choice && (
-            <h3>
-              {choice === q.correctOption
-                ? "Correct"
-                : "Your answer was " + choice}
-            </h3>
-          )}
-          <Solution q={q} />
-          <h3>How did you do?</h3>
-          <label>
-            Marks earned{" "}
-            <input
-              type="number"
-              min={0}
-              max={q.marks}
-              value={score}
-              onChange={(e) => mark(e.target.value)}
-            />{" "}
-            / {q.marks}
-          </label>
-          {valid && +score < q.marks && (
+        )}
+      </header>
+      {!single && phase !== "done" && (
+        <nav className="steps" aria-label="Question navigator">
+          {queue.length < 20 ? (
+            drafts.map((x, i) => {
+              const status =
+                x.status === "saved"
+                  ? "Marked"
+                  : x.attempted
+                    ? "Attempted"
+                    : x.status === "skipped"
+                      ? "Skipped"
+                      : "Unanswered";
+              return (
+                <button
+                  key={i}
+                  disabled={busy || (expired && !deferred)}
+                  title={"Question " + (i + 1) + " · " + status}
+                  aria-label={"Go to question " + (i + 1) + " · " + status}
+                  aria-current={i === index ? "step" : undefined}
+                  data-state={status}
+                  onClick={() => jump(i)}
+                >
+                  <span>{index === i ? i + 1 : ""}</span>
+                </button>
+              );
+            })
+          ) : (
             <>
-              <p>What went wrong? Select all that apply.</p>
-              <div className="line">
-                {[
-                  "Arithmetic",
-                  "Method",
-                  "Misread question",
-                  "Knowledge gap",
-                  "Units",
-                  "Rounding",
-                  "Time pressure",
-                  "Unsure",
-                  "Other",
-                ].map((x) => (
-                  <button
-                    key={x}
-                    aria-pressed={errors.includes(x)}
-                    className={errors.includes(x) ? "selected" : ""}
-                    onClick={() => setErrors(toggle(errors, x))}
-                  >
-                    {x}
-                  </button>
+              <progress
+                aria-label="Session progress"
+                value={atEnd ? answered : saved.length}
+                max={queue.length}
+              />
+              <select
+                aria-label="Go to question"
+                disabled={busy || (expired && !deferred)}
+                value={index}
+                onChange={(e) => jump(+e.target.value)}
+              >
+                {queue.map((x, i) => (
+                  <option key={i} value={i}>
+                    Question {i + 1}
+                  </option>
                 ))}
-              </div>
+              </select>
             </>
           )}
-          <textarea
-            placeholder="Optional note for your next attempt"
-            value={note}
-            onChange={(e) => write(e.target.value)}
-          />
-          <footer>
-            <button disabled={busy} onClick={() => finish()}>
-              Skip without saving
+        </nav>
+      )}
+      {expired && phase !== "done" && (
+        <p className="selected">
+          {deferred
+            ? "Time’s up. Your answers are locked. Review and mark them below."
+            : "Time’s up. Finish marking this question or skip it to end the session."}
+        </p>
+      )}
+      {phase === "done" ? (
+        <article className="completion">
+          <Check />
+          <h2>Session complete</h2>
+          <p>
+            {saved.length} of {queue.length} attempts saved ·{" "}
+            {saved.reduce((sum, x) => sum + Number(x.score), 0)} /{" "}
+            {queue.reduce(
+              (sum, x, i) => sum + (drafts[i].status === "saved" ? x.marks : 0),
+              0,
+            )}{" "}
+            marks earned on saved questions
+          </p>
+          <div className="line">
+            <button className="primary" onClick={() => navigate("Progress")}>
+              Review progress
             </button>
-            <button
-              className="primary"
-              disabled={!valid || busy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  await finish({
-                    score: +score,
-                    choice,
-                    errors: +score === q.marks ? [] : errors,
-                    note,
-                  });
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              {single
-                ? "Save & return"
-                : expired
-                  ? "Save & finish"
-                  : "Save & continue"}{" "}
-              <ChevronRight />
+            <button onClick={() => navigate("Start revision")}>
+              New session
+            </button>
+          </div>
+        </article>
+      ) : phase === "confirm" ? (
+        <article>
+          <h2>Ready to mark?</h2>
+          <p>
+            {answered} of {queue.length} attempted. Submitting stops the timer
+            and locks your answers.
+          </p>
+          <div className="overview">
+            {drafts.map((x, i) => (
+              <button key={i} onClick={() => jump(i)}>
+                {i + 1} · {x.choice || (x.attempted ? "On paper" : "Blank")}
+              </button>
+            ))}
+          </div>
+          <footer>
+            <button onClick={() => jump(index)}>Keep working</button>
+            <button className="primary" onClick={submit}>
+              Submit & review
             </button>
           </footer>
-        </>
+        </article>
+      ) : (
+        <Glossary.Provider value={open ? q.glossary || {} : null}>
+          <article className="paper" key={q.id}>
+            <Stem q={q} />
+            {q.options.map((o, i) => {
+              const k = "ABCD"[i];
+              return (
+                <button
+                  key={k}
+                  className={
+                    "option " +
+                    (open && q.correctOption === k
+                      ? "right"
+                      : d.choice === k
+                        ? "selected"
+                        : "")
+                  }
+                  aria-pressed={d.choice === k}
+                  disabled={open || expired}
+                  onClick={() =>
+                    edit({ choice: k, attempted: true, status: "pending" })
+                  }
+                >
+                  <b>{k}</b>
+                  <Text>{o}</Text>
+                  {d.choice === k && <Check className="push" />}
+                </button>
+              );
+            })}
+            {!open ? (
+              <footer>
+                <button onClick={() => (atEnd ? record(false) : finish())}>
+                  Skip
+                </button>
+                {atEnd ? (
+                  <button
+                    className="primary"
+                    disabled={!!q.options.length && !d.choice}
+                    onClick={() => record(true)}
+                  >
+                    {q.options.length
+                      ? "Next question"
+                      : d.attempted
+                        ? "Attempted · Next"
+                        : "Mark attempted"}
+                    <ChevronRight />
+                  </button>
+                ) : (
+                  <button
+                    className="primary"
+                    disabled={!!q.options.length && !d.choice}
+                    onClick={() =>
+                      edit({
+                        open: true,
+                        status: "pending",
+                        attempted: true,
+                        score: suggested(q, d.choice),
+                      })
+                    }
+                  >
+                    {d.choice ? "Check answer" : "Reveal answer"}
+                  </button>
+                )}
+              </footer>
+            ) : (
+              <>
+                {missed ? (
+                  <p>Left unanswered</p>
+                ) : (
+                  d.choice && (
+                    <h3>
+                      {d.choice === q.correctOption
+                        ? "Correct"
+                        : "Your answer was " + d.choice}
+                    </h3>
+                  )
+                )}
+                <Solution q={q} />
+              </>
+            )}
+          </article>
+          {open && (
+            <div className="scoring">
+              {closed || missed ? (
+                <footer>
+                  <b>
+                    {closed
+                      ? "Saved · " + d.score + " / " + q.marks
+                      : "Unanswered · No score"}
+                  </b>
+                  <button className="primary" onClick={() => finish()}>
+                    Continue
+                    <ChevronRight />
+                  </button>
+                </footer>
+              ) : (
+                <>
+                  {valid && +d.score < q.marks && (
+                    <div className="mistakes">
+                      <small>Errors</small>
+                      {[
+                        "Arithmetic",
+                        "Method",
+                        "Misread question",
+                        "Knowledge gap",
+                        "Units",
+                        "Rounding",
+                        "Time pressure",
+                        "Unsure",
+                        "Other",
+                      ].map((x) => (
+                        <button
+                          key={x}
+                          aria-pressed={d.errors.includes(x)}
+                          className={d.errors.includes(x) ? "selected" : ""}
+                          onClick={() => edit({ errors: toggle(d.errors, x) })}
+                        >
+                          {x}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <footer>
+                    <label>
+                      Marks{" "}
+                      <input
+                        type="number"
+                        min={0}
+                        max={q.marks}
+                        value={d.score}
+                        onChange={(e) => edit({ score: e.target.value })}
+                      />{" "}
+                      / {q.marks}
+                    </label>
+                    <textarea
+                      aria-label="Revision note"
+                      rows={1}
+                      placeholder="Optional note"
+                      value={d.note}
+                      onChange={(e) => edit({ note: e.target.value })}
+                    />
+                    <button
+                      disabled={busy}
+                      className="plain"
+                      onClick={() => finish()}
+                    >
+                      Skip without saving
+                    </button>
+                    <button
+                      disabled={!valid || busy}
+                      className="primary"
+                      onClick={() => finish(true)}
+                    >
+                      {single
+                        ? "Save & return"
+                        : expired && !deferred
+                          ? "Save & finish"
+                          : "Save & continue"}
+                      <ChevronRight />
+                    </button>
+                  </footer>
+                </>
+              )}
+            </div>
+          )}
+        </Glossary.Provider>
       )}
-    </article>
+    </div>
   );
 }
 function Progress({ bank }: { bank: Bank }) {
@@ -523,7 +827,7 @@ function Progress({ bank }: { bank: Bank }) {
           </article>
           <div className="graphs">
             <article>
-              <h3>Scores by topic</h3>
+              <h3>Scores by module</h3>
               {Object.entries(topics).map(([t, [v, m]]) => (
                 <div className="stat" key={t}>
                   <div className="line">
@@ -621,8 +925,7 @@ function App() {
     [minutes, setMinutes] = useState("15");
   const [single, setSingle] = useState(false),
     [deadline, setDeadline] = useState(0),
-    [expired, setExpired] = useState(false);
-  const expire = useCallback(() => setExpired(true), []);
+    [deferred, setDeferred] = useState(false);
   const returnTo = useRef<{ top: number; id: string } | null>(null);
   useLayoutEffect(() => {
     if (view === "Library" && returnTo.current) {
@@ -638,7 +941,6 @@ function App() {
     [hi, max] = useState(""),
     [page, paginate] = useState(0);
   const [queue, setQueue] = useState<Q[]>([]),
-    [index, step] = useState(0),
     [session, setSession] = useState("");
   const [preview, setPreview] = useState<Review>([]),
     [payload, setPack] = useState<Payload>();
@@ -652,7 +954,7 @@ function App() {
   useEffect(() => {
     function closeFilters(e: MouseEvent) {
       for (const el of document.querySelectorAll<HTMLDetailsElement>(
-        ".filters details[open]",
+        ".filters > details[open]",
       )) {
         if (!el.contains(e.target as Node)) el.open = false;
       }
@@ -674,14 +976,19 @@ function App() {
   const fields: Record<string, (q: Q) => string[]> = {
     Subject: (q) => [q.subject],
     Board: (q) => [q.board],
-    Topic: (q) => q.topics.map((t) => t.topic),
-    Subtopic: (q) =>
-      q.topics.filter((t) => accepts("Topic", t.topic)).map((t) => t.subtopic),
+    Module: (q) => q.topics.map((t) => JSON.stringify([q.subject, t.topic])),
+    Topic: (q) =>
+      q.topics
+        .filter((t) => accepts("Module", JSON.stringify([q.subject, t.topic])))
+        .map((t) => JSON.stringify([q.subject, t.subtopic])),
     Type: (q) => [types[q.type]],
     Origin: (q) => [origin(q)],
     Tags: (q) => q.tags,
   };
-  const matches = all.filter(
+  const [status, setStatus] = useState("All");
+  const [sort, order] = useState("Default order");
+  const completed = new Set(bank.attempts.map((a) => a.id));
+  const pool = all.filter(
     (q) =>
       q.stem.toLowerCase().includes(query.trim().toLowerCase()) &&
       q.marks >= +lo &&
@@ -691,7 +998,19 @@ function App() {
           !filter[name]?.length || get(q).some((x) => accepts(name, x)),
       ),
   );
+  const matches = pool.filter(
+    (q) => status === "All" || completed.has(q.id) === (status === "Completed"),
+  );
+  if (sort === "Most marks") matches.sort((a, b) => b.marks - a.marks);
+  if (sort === "Fewest marks") matches.sort((a, b) => a.marks - b.marks);
+  if (sort === "Subject")
+    matches.sort((a, b) => a.subject.localeCompare(b.subject));
+  useEffect(() => {
+    const last = Math.max(0, Math.ceil(matches.length / 10) - 1);
+    if (page > last) paginate(last);
+  }, [page, matches.length]);
   function reset() {
+    setStatus("All");
     update({});
     search("");
     min("");
@@ -720,7 +1039,7 @@ function App() {
   function begin(single?: Q) {
     if (!single && !canBegin) return;
     setSingle(!!single);
-    setExpired(false);
+
     setDeadline(!single && byTime ? Date.now() + Number(minutes) * 60000 : 0);
     returnTo.current = single ? { id: single.id, top: window.scrollY } : null;
     const qs = single ? [single] : [...matches];
@@ -729,36 +1048,9 @@ function App() {
       [qs[i], qs[j]] = [qs[j], qs[i]];
     }
     setQueue(single || byTime ? qs : qs.slice(0, count));
-    step(0);
+
     setSession(crypto.randomUUID());
     navigate("Practice");
-  }
-  const q = queue[index];
-  async function finish(a?: Partial<Attempt>) {
-    try {
-      if (a)
-        setBank(
-          await window.bank("save", {
-            ...a,
-            uid: crypto.randomUUID(),
-            session,
-            id: q.id,
-            revision: q.revision,
-            date: new Date().toISOString(),
-          }),
-        );
-      if (single) {
-        navigate("Library");
-        return;
-      }
-      if (deadline && Date.now() >= deadline) {
-        setExpired(true);
-        step(queue.length);
-      } else step(index + 1);
-      window.scrollTo(0, 0);
-    } catch (e) {
-      fail(String(e));
-    }
   }
   async function load(files: File[], isBackup = false) {
     try {
@@ -860,7 +1152,12 @@ function App() {
     if (!best || a.score / max >= best.score / best.max)
       attempted.set(a.id, { score: a.score, max });
   }
-  const active = Object.values(filter).flat().length || query || lo || hi;
+  const active =
+    status !== "All" ||
+    Object.values(filter).flat().length ||
+    query ||
+    lo ||
+    hi;
   const filters = (
     <>
       {" "}
@@ -868,17 +1165,51 @@ function App() {
         <Search />
         <input
           aria-label="Search questions"
-          placeholder="Search questions…"
+          placeholder="Search question text…"
           value={query}
           onChange={(e) => {
             search(e.target.value);
             paginate(0);
           }}
         />
+        {query && (
+          <button
+            className="plain"
+            aria-label="Clear search"
+            onClick={() => {
+              search("");
+              paginate(0);
+            }}
+          >
+            <X />
+          </button>
+        )}
       </div>
       <div className="line filters">
         <SlidersHorizontal />
         {[...Object.keys(fields), "Marks"].map((name) => {
+          const hierarchy = name === "Topic" || name === "Module";
+          const option = (v: string) => (
+            <label key={v}>
+              <input
+                type="checkbox"
+                checked={!!filter[name]?.includes(v)}
+                onChange={() => {
+                  update({
+                    ...filter,
+                    ...(name === "Subject"
+                      ? { Module: [], Topic: [] }
+                      : name === "Module"
+                        ? { Topic: [] }
+                        : {}),
+                    [name]: toggle(filter[name] || [], v),
+                  });
+                  paginate(0);
+                }}
+              />
+              {hierarchy ? JSON.parse(v)[1] : v}
+            </label>
+          );
           const values =
             name === "Marks"
               ? []
@@ -886,7 +1217,7 @@ function App() {
                   all
                     .filter(
                       (q) =>
-                        !["Topic", "Subtopic"].includes(name) ||
+                        !["Module", "Topic"].includes(name) ||
                         accepts("Subject", q.subject),
                     )
                     .flatMap(fields[name]),
@@ -904,6 +1235,19 @@ function App() {
             <details
               key={name}
               name="filters"
+              onToggle={(e) => {
+                const el = e.currentTarget;
+                if (el.open) {
+                  const panel = el.querySelector("section")!;
+                  panel.style.left = "0px";
+                  panel.style.right = "auto";
+                  panel.style.left =
+                    Math.min(
+                      0,
+                      innerWidth - panel.getBoundingClientRect().right - 20,
+                    ) + "px";
+                }
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Escape") e.currentTarget.open = false;
               }}
@@ -915,7 +1259,8 @@ function App() {
                     : ""
                 }
               >
-                {name} {filter[name]?.length || ""}
+                {name}{" "}
+                {filter[name]?.length ? <em>{filter[name].length}</em> : ""}
                 <ChevronDown size={14} />
               </summary>
               <section>
@@ -945,28 +1290,20 @@ function App() {
                       }}
                     />
                   </div>
-                ) : (
-                  values.map((v) => (
-                    <label key={v}>
-                      <input
-                        type="checkbox"
-                        checked={!!filter[name]?.includes(v)}
-                        onChange={() => {
-                          update({
-                            ...filter,
-                            ...(name === "Subject"
-                              ? { Topic: [], Subtopic: [] }
-                              : name === "Topic"
-                                ? { Subtopic: [] }
-                                : {}),
-                            [name]: toggle(filter[name] || [], v),
-                          });
-                          paginate(0);
-                        }}
-                      />
-                      {v}
-                    </label>
+                ) : hierarchy && filter.Subject?.length !== 1 ? (
+                  unique(values.map((v) => JSON.parse(v)[0])).map((subject) => (
+                    <details key={subject} className="group">
+                      <summary>
+                        {subject}
+                        <ChevronDown size={14} />
+                      </summary>
+                      {values
+                        .filter((v) => JSON.parse(v)[0] === subject)
+                        .map(option)}
+                    </details>
                   ))
+                ) : (
+                  values.map(option)
                 )}
                 <button
                   onClick={(e) => {
@@ -987,6 +1324,8 @@ function App() {
       </div>
     </>
   );
+  const done = all.filter((q) => completed.has(q.id)).length;
+  const coverage = all.length ? Math.round((done / all.length) * 100) : 0;
   return (
     <>
       <aside>
@@ -994,7 +1333,7 @@ function App() {
           <Layers />
           Papertrail
         </div>
-        <small>WORKSPACE</small>
+
         {nav.map(([v, I]) => (
           <button
             key={v}
@@ -1008,16 +1347,26 @@ function App() {
             onClick={() => navigate(v)}
           >
             <I />
-            {v}
+            <span>{v}</span>
+            {v === "Library" && <span className="counter">{all.length}</span>}
           </button>
         ))}
+        <div className="coverage">
+          <div className="line">
+            Library progress<b className="push">{coverage}%</b>
+          </div>
+          <progress max={all.length || 1} value={done} />
+          <small>
+            {done} of {all.length} completed
+          </small>
+        </div>
         <button className="local" onClick={() => setLight(!light)}>
           {light ? <Moon /> : <Sun />}
           {light ? "Dark theme" : "Light theme"}
         </button>
       </aside>
       <main>
-        <div className="wrap">
+        <div className={"wrap " + (view === "Library" ? "library" : "")}>
           {error && (
             <div role="alert">
               {error}
@@ -1031,108 +1380,209 @@ function App() {
           )}
           {view === "Start revision" && (
             <>
-              <h1>Start revision</h1>
-              <div className="hero">
+              <header>
+                <h1>Start revision</h1>
+                <small className="line">
+                  <Shuffle size={15} /> Shuffled without repeats
+                </small>
+              </header>
+              <div className="setup">
                 <div>
-                  <h2>{matches.length} matching questions</h2>
-                  <p>Each question appears once, in a shuffled order.</p>
+                  <article>
+                    <h3>
+                      <span className="num">1</span>Choose questions
+                    </h3>
+                    {filters}
+                    <div className="line">
+                      <label>Practice</label>
+                      <select
+                        aria-label="Completion filter"
+                        value={status}
+                        onChange={(e) => {
+                          setStatus(e.target.value);
+                          paginate(0);
+                        }}
+                      >
+                        {["All", "Unattempted", "Completed"].map((x) => (
+                          <option key={x}>{x}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </article>
+                  <article>
+                    <h3>
+                      <span className="num">2</span>Set your goal
+                    </h3>
+                    <div className="segmented">
+                      {["Questions", "Time"].map((m) => (
+                        <button
+                          key={m}
+                          aria-pressed={mode === m}
+                          className={mode === m ? "selected" : ""}
+                          onClick={() => setMode(m)}
+                        >
+                          {m === "Time" ? <Timer /> : <BookOpen />}
+                          {m}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="goal">
+                      {byTime ? (
+                        <>
+                          <label>
+                            Minutes{" "}
+                            <input
+                              type="number"
+                              min={1}
+                              max={1440}
+                              value={minutes}
+                              onChange={(e) => setMinutes(e.target.value)}
+                            />
+                          </label>
+                          <fieldset>
+                            <legend>Show answers</legend>
+                            {[
+                              "After each question",
+                              "At the end of the set",
+                            ].map((label, i) => (
+                              <label key={label}>
+                                <input
+                                  type="radio"
+                                  name="feedback"
+                                  checked={deferred === !!i}
+                                  onChange={() => setDeferred(!!i)}
+                                />
+                                {label}
+                              </label>
+                            ))}
+                          </fieldset>
+                          <p>
+                            {deferred
+                              ? "Select MCQ answers and mark paper questions attempted. Review after submission or when the timer ends."
+                              : "Check and mark as you go. When time ends, finish marking the current question."}
+                          </p>
+                        </>
+                      ) : (
+                        <label>
+                          Number of questions{" "}
+                          <input
+                            type="number"
+                            min={1}
+                            max={matches.length}
+                            placeholder={String(matches.length)}
+                            value={amount}
+                            onChange={(e) => setAmount(e.target.value)}
+                          />{" "}
+                          of {matches.length}
+                        </label>
+                      )}
+                    </div>
+                  </article>
                 </div>
-                <img src="./study.svg" alt="" />
-              </div>
-              <article>
-                <h3>Choose your questions</h3>
-                {filters}
-              </article>
-              <article>
-                <h3>Set your goal</h3>
-                <div className="line">
-                  {["Questions", "Time"].map((m) => (
-                    <button
-                      key={m}
-                      aria-pressed={mode === m}
-                      className={mode === m ? "selected" : ""}
-                      onClick={() => setMode(m)}
-                    >
-                      {m === "Time" ? <Timer /> : <BookOpen />}
-                      {m}
-                    </button>
+                <article className="summary">
+                  <small>SESSION SUMMARY</small>
+                  <h2>
+                    {matches.length} <span>matching questions</span>
+                  </h2>
+                  {unique(matches.map((q) => q.subject)).map((subject) => (
+                    <div className="line breakdown" key={subject}>
+                      <Subject
+                        q={matches.find((q) => q.subject === subject)!}
+                      />
+                      <b className="push">
+                        {matches.filter((q) => q.subject === subject).length}
+                      </b>
+                    </div>
                   ))}
-                </div>
-                <div className="goal">
-                  {byTime ? (
-                    <>
-                      <label>
-                        Minutes{" "}
-                        <input
-                          type="number"
-                          min={1}
-                          max={1440}
-                          value={minutes}
-                          onChange={(e) => setMinutes(e.target.value)}
-                        />
-                      </label>
-                      <p>
-                        Stop when time runs out or the pool is exhausted. You
-                        can finish marking the current question.
-                      </p>
-                    </>
-                  ) : (
-                    <label>
-                      Number of questions{" "}
-                      <input
-                        type="number"
-                        min={1}
-                        max={matches.length}
-                        placeholder={String(matches.length)}
-                        value={amount}
-                        onChange={(e) => setAmount(e.target.value)}
-                      />{" "}
-                      of {matches.length}
-                    </label>
+                  <div className="target">
+                    <Timer size={16} />
+                    {byTime
+                      ? (minutes || 0) + " min"
+                      : count + " questions"} ·{" "}
+                    {byTime && deferred ? "Review at end" : "Check as you go"}
+                  </div>
+                  {!canBegin && (
+                    <p>
+                      {!matches.length
+                        ? "No questions match. Check your filters and enabled banks."
+                        : byTime
+                          ? "Choose 1–1440 whole minutes."
+                          : "Choose a whole number within the available range."}
+                    </p>
                   )}
-                </div>
-                {!canBegin && (
-                  <p>
-                    {!matches.length
-                      ? "No questions match. Check your filters and enabled banks."
-                      : byTime
-                        ? "Choose 1–1440 whole minutes."
-                        : "Choose a whole number within the available range."}
-                  </p>
-                )}
-                <button
-                  disabled={!canBegin}
-                  className="primary"
-                  onClick={() => begin()}
-                >
-                  <Shuffle />
-                  Begin
-                </button>
-              </article>
+                  <button
+                    disabled={!canBegin}
+                    className="primary"
+                    onClick={() => begin()}
+                  >
+                    Begin <ArrowRight />
+                  </button>
+                </article>
+              </div>
             </>
           )}
           {view === "Library" && (
             <>
               <header>
                 <div>
-                  <small>A-LEVEL REVISION</small>
                   <h1>Question library</h1>
                 </div>
                 <button onClick={() => navigate("Data & backup")}>
-                  <Upload />
-                  Import questions
+                  <Upload /> Import questions
                 </button>
               </header>
-              {filters}{" "}
-              <header>
-                <h3>
-                  {matches.length}{" "}
-                  {matches.length === 1 ? "question" : "questions"}
-                </h3>
-                <small>
-                  {matches.filter((q) => attempted.has(q.id)).length} attempted
-                </small>
+              <div className="tools">{filters}</div>
+              <header className="listbar">
+                <div className="tabs">
+                  {["All", "Unattempted", "Completed"].map((x) => (
+                    <button
+                      key={x}
+                      aria-pressed={status === x}
+                      onClick={() => {
+                        setStatus(x);
+                        paginate(0);
+                      }}
+                    >
+                      {x}
+                      <span>
+                        {
+                          pool.filter(
+                            (q) =>
+                              x === "All" ||
+                              completed.has(q.id) === (x === "Completed"),
+                          ).length
+                        }
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <select
+                  aria-label="Sort questions"
+                  value={sort}
+                  onChange={(e) => {
+                    order(e.target.value);
+                    paginate(0);
+                  }}
+                >
+                  {[
+                    "Default order",
+                    "Most marks",
+                    "Fewest marks",
+                    "Subject",
+                  ].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
               </header>
+              {!!matches.length && (
+                <div className="columns">
+                  <span>Question</span>
+                  <span>Type</span>
+                  <span>Marks</span>
+                  <span>Best</span>
+                  <span />
+                </div>
+              )}
               {!all.length ? (
                 <article>
                   No banks loaded.{" "}
@@ -1155,44 +1605,63 @@ function App() {
                   key={q.id}
                   onClick={() => begin(q)}
                 >
-                  <div>
-                    <div className="line">
-                      <Subject q={q} />
-                      <small>
-                        {q.board} · {q.topics[0].topic} · {q.topics[0].subtopic}
-                      </small>
-                    </div>
+                  <div className="entry">
                     <div className="excerpt">
-                      <Glossary.Provider value={q.glossary || {}}>
-                        <Text>{q.stem}</Text>
-                      </Glossary.Provider>
+                      <Text>{q.stem}</Text>
                     </div>
-                    <small>
-                      {types[q.type]} &nbsp; · &nbsp; {origin(q)}
-                    </small>
+                    <div className="metadata">
+                      <Subject q={q} />
+                      <span>{q.board}</span>
+                      <span>{q.topics[0].topic}</span>
+                      <span>{q.topics[0].subtopic}</span>
+                      <span>{origin(q)}</span>
+                    </div>
                   </div>
-                  <b className="push">
-                    {attempted.has(q.id) ? (
-                      <span className="best">
-                        <Check size={16} /> Best {attempted.get(q.id)!.score}/
-                        {attempted.get(q.id)!.max}
-                      </span>
+                  <span className="kind">
+                    {q.type === "mcq" ? (
+                      <ListChecks />
+                    ) : q.type === "written" ? (
+                      <PenLine />
                     ) : (
-                      q.marks + (q.marks === 1 ? " mark" : " marks")
+                      <Calculator />
                     )}
-                  </b>
+                    {types[q.type]}
+                  </span>
+                  <b>{q.marks}</b>
+                  {attempted.has(q.id) ? (
+                    <span className="best">
+                      <CircleCheck />
+                      <span className="sr">Best </span>
+                      {attempted.get(q.id)!.score}/{attempted.get(q.id)!.max}
+                    </span>
+                  ) : (
+                    <span className="blank">—</span>
+                  )}
                   <ChevronRight />
                 </button>
               ))}
+              <div className="list-end">
+                {matches.length}{" "}
+                {matches.length === 1 ? "question" : "questions"}
+              </div>
               {matches.length > 10 && (
                 <footer>
-                  <button disabled={!page} onClick={() => paginate(page - 1)}>
+                  <button
+                    disabled={!page}
+                    onClick={() => {
+                      paginate(page - 1);
+                      window.scrollTo(0, 0);
+                    }}
+                  >
                     Previous
                   </button>
                   {page + 1} / {Math.ceil(matches.length / 10)}
                   <button
                     disabled={(page + 1) * 10 >= matches.length}
-                    onClick={() => paginate(page + 1)}
+                    onClick={() => {
+                      paginate(page + 1);
+                      window.scrollTo(0, 0);
+                    }}
                   >
                     Next
                   </button>
@@ -1201,58 +1670,23 @@ function App() {
             </>
           )}
           {view === "Practice" && (
-            <>
-              <header>
-                <button onClick={() => navigate("Library")}>
-                  <ArrowLeft />
-                  Library
-                </button>
-                {deadline > 0 && q && (
-                  <Countdown deadline={deadline} expire={expire} />
-                )}
-                {q && (
-                  <b>
-                    Question {index + 1} of {queue.length}
-                  </b>
-                )}
-              </header>
-              {expired && q && (
-                <p className="selected">
-                  Time’s up. Finish marking this question or skip it to end the
-                  session.
-                </p>
-              )}
-              {q ? (
-                <Glossary.Provider value={q.glossary || {}}>
-                  <Practice
-                    single={single}
-                    expired={expired}
-                    key={session + index.toString()}
-                    q={q}
-                    finish={finish}
-                  />
-                </Glossary.Provider>
-              ) : (
-                <article>
-                  <h2>Session complete</h2>
-                  <p>
-                    {bank.attempts.filter((a) => a.session === session).length}{" "}
-                    of {queue.length} attempts saved
-                  </p>
-                  <div className="line">
-                    <button
-                      className="primary"
-                      onClick={() => navigate("Progress")}
-                    >
-                      Review progress
-                    </button>
-                    <button onClick={() => navigate("Start revision")}>
-                      New session
-                    </button>
-                  </div>
-                </article>
-              )}
-            </>
+            <Session
+              key={session}
+              session={session}
+              queue={queue}
+              single={single}
+              deadline={deadline}
+              deferred={!!deadline && deferred}
+              navigate={navigate}
+              onSave={async (a) => {
+                try {
+                  setBank(await window.bank("save", a));
+                } catch (e) {
+                  fail(String(e));
+                  throw e;
+                }
+              }}
+            />
           )}
           {view === "Progress" && <Progress bank={bank} />}
           {view === "Data & backup" && (

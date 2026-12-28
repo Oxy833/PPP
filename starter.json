@@ -385,8 +385,99 @@
           "marks": 1
         }
       ]
+    },
+    {
+      "id": "papertrail-fm-9",
+      "revision": 1,
+      "board": "Edexcel",
+      "specification": "9FM0",
+      "subject": "Further Maths",
+      "topics": [
+        {
+          "topic": "Core pure mathematics",
+          "subtopic": "Complex numbers"
+        }
+      ],
+      "tags": ["Complex numbers"],
+      "type": "calculation",
+      "origin": "ai_generated",
+      "source": null,
+      "groupId": null,
+      "partOrder": null,
+      "marks": 2,
+      "stem": "Find the modulus of $z=3-4i$.",
+      "media": [],
+      "options": [],
+      "correctOption": null,
+      "answer": "$5$",
+      "solution": "**1. Identify the components.** The real part is $3$ and the imaginary part is $-4$.\n\n**2. Apply Pythagoras.** $|z|=\\sqrt{3^2+(-4)^2}=\\sqrt{9+16}=5$.",
+      "recognition": [
+        {
+          "clue": "Modulus of $3-4i$",
+          "action": "The **modulus** is the distance to the origin. Treat the real and imaginary parts as the two sides of a right triangle. Use **Pythagoras** to find the hypotenuse. Square the entire negative value so $(-4)^2=16$."
+        }
+      ],
+      "marking": [
+        {
+          "criterion": "Use the square root of the sum of the squares of both components.",
+          "marks": 1
+        },
+        {
+          "criterion": "Correct final value of $5$.",
+          "marks": 1
+        }
+      ],
+      "glossary": {
+        "modulus": "The distance from zero to a complex number on a diagram.",
+        "imaginary part": "The number multiplying i."
+      }
+    },
+    {
+      "id": "papertrail-fm-10",
+      "revision": 1,
+      "board": "Edexcel",
+      "specification": "9FM0",
+      "subject": "Further Maths",
+      "topics": [
+        {
+          "topic": "Core pure mathematics",
+          "subtopic": "Matrices"
+        }
+      ],
+      "tags": ["Matrices"],
+      "type": "calculation",
+      "origin": "ai_generated",
+      "source": null,
+      "groupId": null,
+      "partOrder": null,
+      "marks": 2,
+      "stem": "Find the determinant of $A=\\begin{pmatrix} 4 & 3 \\\\ 2 & 5 \\end{pmatrix}$.",
+      "media": [],
+      "options": [],
+      "correctOption": null,
+      "answer": "$14$",
+      "solution": "**1. Multiply the diagonals.** The main diagonal gives $4\\times5=20$. The other gives $3\\times2=6$.\n\n**2. Subtract.** $\\det A=20-6=14$.",
+      "recognition": [
+        {
+          "clue": "Determinant of a matrix with two rows and two columns",
+          "action": "The size tells you to use the **two-by-two determinant rule**, $ad-bc$. Start with the diagonal from the top left, then subtract the other product. Reversing the order changes the sign."
+        }
+      ],
+      "marking": [
+        {
+          "criterion": "Set up $4 × 5 - 3 × 2$.",
+          "marks": 1
+        },
+        {
+          "criterion": "Correct final value of $14$.",
+          "marks": 1
+        }
+      ],
+      "glossary": {
+        "determinant": "A number that tells you how a matrix scales signed area in two dimensions."
+      }
     }
   ],
   "name": "A-level essentials",
-  "description": "Eight worked examples across maths, physics, chemistry and biology."
+  "description": "Ten worked examples across maths, further maths, physics, chemistry and biology."
 }

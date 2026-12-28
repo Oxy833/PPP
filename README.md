@@ -1,6 +1,8 @@
 # Papertrail
 
-An offline desktop question library for A-level revision. Eight AI-generated examples cover Physics, Mathematics, Chemistry and Biology. Bring your own authorised past papers through the importer.
+An offline desktop question library for A-level revision. Ten AI-generated examples cover Physics, Mathematics, Further Maths, Chemistry and Biology. Bring your own authorised past papers through the importer.
+
+[Library](docs/library.png) · [Timed session setup](docs/session.png) · [Question navigation](docs/navigation.png)
 
 ## Run from source
 
@@ -17,19 +19,20 @@ If Electron reports an incomplete installation after npm skipped the binary down
 
 ## Study and review
 
-Dark mode is the default. The sidebar theme button switches between dark and light and remembers the choice. Hover over or focus an underlined term to see a definition.
+Dark mode is the default. The sidebar theme button switches between dark and light and remembers the choice. Definitions appear after you reveal an answer or submit a set. Hover over an underlined term or focus it with the keyboard.
 
-- Open **Library** to browse or search. Combine board, subject, topic, subtopic, type, origin, tag and mark filters. Enter the same minimum and maximum for an exact mark count.
-- Click a question directly or use **Start revision** to choose filters and set a question count or a time limit in minutes. Click **Begin** to shuffle. A session ends after one pass or when the time runs out. You can still mark the last question. Choose an MCQ answer or work on paper and reveal the solution. Expand **How to recognise the method** for the reasoning behind each step.
-- Confirm your marks and record mistakes. **Save & continue** adds an attempt. For individual questions **Save & return** restores your position in the library. Each completed question shows your best percentage as a mark fraction, even if the maximum changed between revisions. Skipping or leaving discards the current unsaved answer.
-- In **Progress**, filter by UTC dates and subject. Preview and export a JSON report. The two numbers per topic are marks earned and available. A cross-topic question contributes to each relevant topic but only once to the overall score. Retry numbers include earlier attempts outside the selected dates. Send the file yourself using the analysis prompt in [the plan](IMPLEMENTATION_PLAN.md#3-record-progress-and-export-for-analysis).
+- Open **Library** to browse or search. Combine board, subject, module, topic, type, origin, tag and mark filters. Open **Module** or **Topic** to expand subject groups. Enter the same minimum and maximum for an exact mark count.
+- Click a question directly or use **Start revision** to choose filters and set a question count or a time limit in minutes. Click **Begin** to shuffle. For sets of fewer than 20 questions, click a dot to jump to another question. The current number expands. For 20 or more, use the question selector. Draft answers stay in memory while moving between questions.
+- Choose **After each question** to check as you go. At time expiry, finish marking the current question. Choose **At the end of the set** to keep solutions hidden during a timed session. Select MCQ options, or work on paper and click **Mark attempted**. **Finish set** lets you check your choices before submission. Submitting or reaching zero locks responses and starts review. Mark attempted questions individually. Blank questions are available for review without creating a score. Expand **How to recognise the method** for the reasoning behind each step.
+- Confirm your marks and record mistakes. **Save & continue** adds an attempt. For individual questions **Save & return** restores your position in the library. Each completed question shows your best percentage as a mark fraction, even if the maximum changed between revisions. Leaving a session discards unsaved drafts.
+- In **Progress**, filter by UTC dates and subject. Preview and export a JSON report. The two numbers per module are marks earned and available. A cross-module question contributes to each relevant module but only once to the overall score. Retry numbers include earlier attempts outside the selected dates. Send the file yourself using the analysis prompt in [the plan](IMPLEMENTATION_PLAN.md#3-record-progress-and-export-for-analysis).
 - **Data & backup** saves a complete unencrypted JSON backup including private notes and diagrams. Restoring replaces the bank and history. Keep a separate copy before restoring or changing machines.
 
 ## Add questions with an agent
 
 Give the agent the [copyable prompt](IMPLEMENTATION_PLAN.md#copyable-prompt-for-a-question-writing-agent), [schema](schema.json), [examples](starter.json) and [suggested topic vocabulary](vocabulary.json). Supply your paper and mark scheme for actual past-paper content. Check the agent's work manually. Validation catches structural mistakes and mark totals, but cannot verify academic correctness or provenance.
 
-Use a standalone JSON file or a folder containing `questions.json` and `media/`. Images must have paths like `media/graph_1.png` with letters, digits, underscores or hyphens in the filename and lowercase png, jpg or jpeg extensions. Use plain text, Markdown and dollar-delimited maths. Use stable question IDs containing letters, digits, underscores or hyphens. Increase the revision when correcting content. New topics are accepted automatically.
+Use a standalone JSON file or a folder containing `questions.json` and `media/`. Images must have paths like `media/graph_1.png` with letters, digits, underscores or hyphens in the filename and lowercase png, jpg or jpeg extensions. Use plain text, Markdown and dollar-delimited maths. Use stable question IDs containing letters, digits, underscores or hyphens. Increase the revision when correcting content. In the JSON format, `topics[].topic` maps to **Module** and `topics[].subtopic` to **Topic** for compatibility with existing banks. Use `Further Maths` as the subject for further mathematics. New topics are accepted automatically.
 
 ```sh
 npm run validate -- path/to/questions.json

@@ -53,9 +53,11 @@ const definitions: Record<string, string> = {
 };
 definitions["anti-derivative"] = definitions.antiderivative;
 definitions.denature = definitions.denaturation;
-export const Glossary = createContext<Record<string, string>>({});
+export const Glossary = createContext<Record<string, string> | null>(null);
 export function useTerms() {
-  const entries = Object.entries({ ...definitions, ...useContext(Glossary) });
+  const terms = useContext(Glossary);
+  if (!terms) return function disabled() {};
+  const entries = Object.entries({ ...definitions, ...terms });
   const dict = new Map(
     entries.map(([term, value]) => [term.toLowerCase(), value]),
   );

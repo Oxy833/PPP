@@ -54,5 +54,19 @@
     "subject": "Physics",
     "topic": "Waves",
     "subtopic": "Wave speed"
+  },
+  {
+    "board": "Edexcel",
+    "specification": "9FM0",
+    "subject": "Further Maths",
+    "topic": "Core pure mathematics",
+    "subtopic": "Complex numbers"
+  },
+  {
+    "board": "Edexcel",
+    "specification": "9FM0",
+    "subject": "Further Maths",
+    "topic": "Core pure mathematics",
+    "subtopic": "Matrices"
   }
 ]

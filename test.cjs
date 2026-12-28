@@ -20,7 +20,7 @@ const attempt = {
   errors: ["Arithmetic"],
 };
 test("starter pack and past paper requirements", () => {
-  assert.equal(validate(starter).length, 8);
+  assert.equal(validate(starter).length, 10);
   assert.throws(() => validate(pack({ ...q, origin: "past_paper" })), /source/);
   const source = {
     year: "2020",
@@ -48,14 +48,14 @@ test("bad marks, options, repeated IDs and missing images fail", () => {
 test("reimport, conflicts and rollback", (t) => {
   const b = open(":memory:");
   t.after(() => b.close());
-  assert.equal(b.run("import", { pack: starter }).questions.length, 8);
+  assert.equal(b.run("import", { pack: starter }).questions.length, 10);
   const extra = { ...q, id: "extra" };
   assert.equal(b.run("preview", { pack: pack(extra) })[0].duplicate, true);
   assert.throws(
     () => b.run("import", { pack: pack(extra, { ...q, stem: "Changed" }) }),
     /conflicting/,
   );
-  assert.equal(b.run("read").questions.length, 8);
+  assert.equal(b.run("read").questions.length, 10);
 });
 test("persist revisions and validate scores on restart", (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bank-")),
@@ -75,7 +75,7 @@ test("persist revisions and validate scores on restart", (t) => {
     fs.rmSync(dir, { recursive: true });
   });
   const state = b.run("read");
-  assert.equal(state.questions.length, 9);
+  assert.equal(state.questions.length, 11);
   assert.deepEqual(state.attempts, [attempt]);
 });
 test("restore preserves media and rolls back invalid attempts", (t) => {
@@ -126,7 +126,14 @@ test("bank membership, enabled states and legacy restores", (t) => {
   });
   assert.equal(restored.packs.length, 2);
   assert.equal(restored.attempts[0].revision, 1);
-  assert.equal(restored.questions.length, 3);
+  assert.equal(
+    restored.questions.filter((q) => q.subject !== "Further Maths").length,
+    3,
+  );
+  assert.equal(
+    restored.questions.filter((q) => q.subject === "Further Maths").length,
+    2,
+  );
 });
 test("the generation prompt contains a valid pack with definitions", () => {
   const prompt = fs.readFileSync(
@@ -140,4 +147,23 @@ test("the generation prompt contains a valid pack with definitions", () => {
     ),
   );
   assert.ok(validate(sample)[0].glossary["inner derivative"]);
+});
+test("upgrading an earlier starter bank adds Further Maths without enabling a disabled bank", (t) => {
+  const db = open(":memory:");
+  t.after(() => db.close());
+  const { questions, packs } = db.run("read");
+  const original = questions.slice(0, 8);
+  const state = db.run("restore", {
+    format: "papertrail-1",
+    questions: original,
+    attempts: [attempt],
+    packs: [{ ...packs[0], enabled: false, refs: packs[0].refs.slice(0, 8) }],
+  });
+  assert.equal(state.packs[0].enabled, false);
+  assert.equal(state.packs[0].refs.length, 10);
+  assert.equal(
+    state.questions.filter((q) => q.subject === "Further Maths").length,
+    2,
+  );
+  assert.deepEqual(state.attempts, [attempt]);
 });
