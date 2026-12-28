@@ -39,7 +39,7 @@ app.whenReady().then(() => {
     if (result.canceled) return false;
     await require("node:fs/promises").writeFile(
       result.filePath,
-      JSON.stringify(data, null, 2),
+      JSON.stringify(data, null, name === "revision-report" ? 0 : 2),
       { mode: 0o600 },
     );
     return true;

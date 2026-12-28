@@ -167,3 +167,69 @@ test("upgrading an earlier starter bank adds Further Maths without enabling a di
   );
   assert.deepEqual(state.attempts, [attempt]);
 });
+test("local rolling dates include today and custom bounds", async () => {
+  const { dateRange } = await import("./stats.ts");
+  const now = new Date(2024, 2, 31, 18);
+  assert.deepEqual(dateRange("Today", "", "", now), [
+    "2024-03-31",
+    "2024-03-31",
+  ]);
+  assert.deepEqual(dateRange("Last week", "", "", now), [
+    "2024-03-25",
+    "2024-03-31",
+  ]);
+  assert.deepEqual(dateRange("Last month", "", "", now), [
+    "2024-03-01",
+    "2024-03-31",
+  ]);
+  assert.deepEqual(dateRange("Last year", "", "", now), [
+    "2023-04-01",
+    "2024-03-31",
+  ]);
+  assert.deepEqual(dateRange("Lifetime", "", "", now), ["", ""]);
+  assert.deepEqual(dateRange("Custom", "2024-01-01", "2024-02-29", now), [
+    "2024-01-01",
+    "2024-02-29",
+  ]);
+});
+test("daily chart weights by marks and fits percentages to elapsed days", async () => {
+  const { dailyScores, fit } = await import("./stats.ts");
+  const sample = (day, subject, score, available) => ({
+    date: new Date(2026, 0, day, 12).toISOString(),
+    subject,
+    score,
+    available,
+  });
+  const days = dailyScores([
+    sample(9, "A", 5, 5),
+    sample(1, "A", 1, 2),
+    sample(1, "A", 0, 1),
+    sample(1, "B", 0, 1),
+  ]);
+  assert.deepEqual(days[0].subjects.get("A"), { earned: 1, possible: 3 });
+  assert.equal(days[0].value, 25);
+  assert.equal(fit(days)(days[0].time + 4), 62.5);
+  assert.equal(fit(days.slice(0, 1)), null);
+});
+test("compact tutor report shares a stem across retries and keeps notes opt-in", async () => {
+  const { tutorReport } = await import("./stats.ts");
+  const a = {
+    ...attempt,
+    subject: "Physics",
+    stem: "Work out the speed.",
+    available: 2,
+    questionKey: "a@1",
+    correct: null,
+    options: [],
+  };
+  const rows = [a, { ...a, score: 2, errors: [] }];
+  assert.deepEqual(tutorReport(rows, false), [
+    {
+      subject: a.subject,
+      question: a.stem,
+      marks: 2,
+      answers: [{ score: 1, errors: ["Arithmetic"] }, { score: 2 }],
+    },
+  ]);
+  assert.equal(tutorReport(rows, true)[0].answers[0].note, a.note);
+});

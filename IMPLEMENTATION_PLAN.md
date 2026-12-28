@@ -34,13 +34,11 @@ Implement the session above against SQLite. Treat an independently markable subp
 
 Keep an append-only attempts table with a unique attempt ID, UTC timestamp, session ID, question ID and revision, selected MCQ option if applicable, marks earned and available, error labels and optional note. Verify scores and history survive a restart and a question correction.
 
-Offer a date- and subject-filtered JSON export with a schema version, attempt rows and a dictionary of referenced question revisions containing board, subject, topic paths, tags, origin and type. Include totals by topic and error counts. Count each attempt once in overall totals even when topics overlap. Keep notes and question text opt-in. Preview the export before saving locally. The learner chooses what to send to an external agent.
+Export one compact record per question revision in the selected time and subject range. Include the stem, subject, available marks, MCQ choices and key where applicable, and an ordered list of answers with scores and tagged errors. Include notes only when requested. Keep identifiers, dates and aggregates out of the tutor file.
 
-Check a two-attempt fixture scoring 1/2 and 3/3 exports as 4/5, retains both attempts, and omits private notes by default.
+Suggested request to accompany the export
 
-Suggested request to accompany the export:
-
-> Identify my weakest topics using marks lost, frequency of errors and recent trends. Separate first attempts from retries. Cite sample sizes and question IDs, flag thin evidence and suggest three practice sessions using filters available in the app. Do not infer a specific mistake from a score alone.
+> Identify my weakest skills using the questions, marks lost and recorded errors. Compare earlier and later answers to the same question. Cite short phrases from the questions and flag conclusions based on limited evidence. Suggest three focused practice sessions. Do not infer specific mistakes from a score alone.
 
 ### 4. Package and verify on each platform
 

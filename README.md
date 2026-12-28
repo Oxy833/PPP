@@ -2,7 +2,7 @@
 
 An offline desktop question library for A-level revision. Ten AI-generated examples cover Physics, Mathematics, Further Maths, Chemistry and Biology. Bring your own authorised past papers through the importer.
 
-[Library](docs/library.png) · [Timed session setup](docs/session.png) · [Question navigation](docs/navigation.png)
+[Library](docs/library.png) · [Progress](docs/progress.png) · [Settings](docs/settings.png) · [Timed session setup](docs/session.png) · [Question navigation](docs/navigation.png)
 
 ## Run from source
 
@@ -19,13 +19,15 @@ If Electron reports an incomplete installation after npm skipped the binary down
 
 ## Study and review
 
-Dark mode is the default. The sidebar theme button switches between dark and light and remembers the choice. Definitions appear after you reveal an answer or submit a set. Hover over an underlined term or focus it with the keyboard.
+Dark mode is the default. Use **Settings** to change themes. Turn off **Record progress** to review answers without entering marks or saving attempts. **Hide AI-generated questions** excludes them from practice, history views and tutor exports while preserving them in your database and full backups. All starter questions are AI-generated, so import past papers before enabling this if you want questions available. Definitions appear after you reveal an answer or submit a set. Hover over an underlined term or focus it with the keyboard.
 
-- Open **Library** to browse or search. Combine board, subject, module, topic, type, origin, tag and mark filters. Open **Module** or **Topic** to expand subject groups. Enter the same minimum and maximum for an exact mark count.
+- Open **Library** to browse or search. Combine board, subject, module, topic, type, origin, tag and mark filters. The default order shows unattempted questions first, then questions with missed marks, then full marks. Groups use your latest recorded attempt. The **Best** column keeps your highest score. Open **Module** or **Topic** to expand subject groups. Selected library filters stay open until cleared. Enter the same minimum and maximum for an exact mark count.
 - Click a question directly or use **Start revision** to choose filters and set a question count or a time limit in minutes. Click **Begin** to shuffle. For sets of fewer than 20 questions, click a dot to jump to another question. The current number expands. For 20 or more, use the question selector. Draft answers stay in memory while moving between questions.
 - Choose **After each question** to check as you go. At time expiry, finish marking the current question. Choose **At the end of the set** to keep solutions hidden during a timed session. Select MCQ options, or work on paper and click **Mark attempted**. **Finish set** lets you check your choices before submission. Submitting or reaching zero locks responses and starts review. Mark attempted questions individually. Blank questions are available for review without creating a score. Expand **How to recognise the method** for the reasoning behind each step.
 - Confirm your marks and record mistakes. **Save & continue** adds an attempt. For individual questions **Save & return** restores your position in the library. Each completed question shows your best percentage as a mark fraction, even if the maximum changed between revisions. Leaving a session discards unsaved drafts.
-- In **Progress**, filter by UTC dates and subject. Preview and export a JSON report. The two numbers per module are marks earned and available. A cross-module question contributes to each relevant module but only once to the overall score. Retry numbers include earlier attempts outside the selected dates. Send the file yourself using the analysis prompt in [the plan](IMPLEMENTATION_PLAN.md#3-record-progress-and-export-for-analysis).
+- **Missed marks** lists questions in enabled banks where the latest score fell short. Review your previous answer and the worked solution, or retry the latest loaded revision. A full score moves it to **Mastered**. A later lower score puts it back in **To retry**.
+- **Progress** shows all subjects or a selected subject. Time ranges use local calendar days. Last week includes today and the previous six days. Last month and Last year run from after the corresponding date through today. Custom includes both endpoints. Each line shows daily marks earned divided by available marks for that subject. The dashed line fits the combined daily percentages using least squares over calendar days with recorded attempts.
+- Preview a compact tutor report for the selected subjects and dates. Each question appears once per revision with scores, selected MCQ answers, tagged errors and optional notes in attempt order. Responses written on paper are not captured. The report excludes timestamps and identifiers. Send it yourself with the [analysis prompt](IMPLEMENTATION_PLAN.md#3-record-progress-and-export-for-analysis).
 - **Data & backup** saves a complete unencrypted JSON backup including private notes and diagrams. Restoring replaces the bank and history. Keep a separate copy before restoring or changing machines.
 
 ## Add questions with an agent

@@ -34,9 +34,12 @@ async function smoke() {
     await p.locator(".card").first().waitFor();
     await capture("library");
     assert.equal(await p.locator("html").getAttribute("data-theme"), "dark");
+    await click("Settings");
     await click("Light theme");
     await p.reload();
+    await click("Settings");
     await click("Dark theme");
+    await click("Library");
     assert.equal(
       await p.locator(".filters summary").filter({ hasText: "Origin" }).count(),
       0,
@@ -105,7 +108,9 @@ async function smoke() {
       .locator(".filters>details[open] label")
       .filter({ hasText: "Matrices" })
       .click();
-    await p.locator(".filters>details[open] button").click();
+    await p.locator(".filters>.pinned>summary").click();
+    await p.locator(".search input").click();
+    assert.equal(await p.locator(".filters>.pinned[open]").count(), 1);
     assert.equal(await p.locator(".card").count(), 1);
     await click("Clear all");
     await click("Module");
@@ -117,7 +122,9 @@ async function smoke() {
       .locator(".filters>details[open] .group label")
       .filter({ hasText: "Core pure mathematics" })
       .click();
-    await p.locator(".filters>details[open] button").click();
+    await p.locator(".filters>.pinned>summary").click();
+    await p.locator(".search input").click();
+    assert.equal(await p.locator(".filters>.pinned[open]").count(), 1);
     assert.equal(await p.locator(".card").count(), 2);
     await click("Clear all");
     await p
@@ -125,7 +132,9 @@ async function smoke() {
       .filter({ hasText: "Subject" })
       .click();
     await p.locator(".filters label").filter({ hasText: "Physics" }).click();
-    await p.locator(".filters>details[open] button").click();
+    await p.locator(".filters>.pinned>summary").click();
+    await p.locator(".search input").click();
+    assert.equal(await p.locator(".filters>.pinned[open]").count(), 1);
     assert.equal(await p.locator(".card").count(), 3);
     await click("Clear all");
     await p.locator(".card").nth(1).click();
@@ -176,11 +185,21 @@ async function smoke() {
     }
     await waitForFile(path);
     const report = JSON.parse(fs.readFileSync(path, "utf8"));
-    assert.equal(report.earned, 2);
-    assert.equal(report.errors.Arithmetic, 1);
+    assert.equal(report.length, 2);
+    assert.equal(report[0].answers[0].choice, "B");
+    assert.equal(report[1].answers[0].errors[0], "Arithmetic");
+    assert(
+      !/uid|session|revision|questionKey|date/.test(JSON.stringify(report)),
+    );
     assert(!JSON.stringify(report).includes("private note"));
     await click("Library");
-    await p.locator(".card").nth(2).click();
+    assert.deepEqual(
+      await p
+        .locator(".card")
+        .evaluateAll((cards) => cards.slice(-2).map((c) => c.id)),
+      ["card-demo-001", "card-demo-002"],
+    );
+    await p.locator("#card-demo-003").click();
     await click("Reveal answer");
     await p.getByText("Model answer").waitFor();
     await click("Skip without saving");
@@ -209,7 +228,7 @@ async function smoke() {
     await click("Progress");
     await p.getByText("2 / 3", { exact: true }).waitFor();
     await click("Library");
-    const last = p.locator(".card").last();
+    const last = p.locator("#card-papertrail-fm-10");
     await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     const top = await p.evaluate(() => scrollY);
     assert(top > 0);
@@ -221,6 +240,63 @@ async function smoke() {
       await p.locator(".best").filter({ hasText: "2/2" }).waitFor();
       assert.equal(await p.evaluate(() => scrollY), top);
     }
+    await p.locator("aside").getByText("Missed marks").click();
+    await p
+      .locator(".retry")
+      .filter({ hasText: "momentum" })
+      .getByText("Review missed attempt")
+      .click();
+    await p
+      .locator(".retry .solution")
+      .filter({ hasText: "east" })
+      .first()
+      .waitFor({ state: "attached" });
+    await p
+      .locator(".retry")
+      .filter({ hasText: "momentum" })
+      .getByText("Retry", { exact: true })
+      .click();
+    await click("Reveal answer");
+    await p.locator("input[type=number]").fill("2");
+    await click("Save & return");
+    await p.locator(".subjects button").filter({ hasText: "Mastered" }).click();
+    await p.locator(".retry").filter({ hasText: "momentum" }).waitFor();
+    await click("Progress");
+    await p.locator(".subjects").getByText("Physics").click();
+    await p.getByLabel("Time range").selectOption("Custom");
+    await p.getByLabel("From").fill("2099-01-01");
+    await p.getByText(/No attempts in this selection/).waitFor();
+    await p.getByLabel("Time range").selectOption("Today");
+    await p.getByText("3 / 4", { exact: true }).waitFor();
+    const total = await p.evaluate(
+      async () => (await window.bank("read")).attempts.length,
+    );
+    await click("Settings");
+    await p.getByRole("switch", { name: "Record progress" }).click();
+    await p
+      .getByRole("switch", { name: "Hide AI-generated questions" })
+      .click();
+    await p.reload();
+    await p.getByText(/No past papers available/).waitFor();
+    assert.equal(await p.locator(".card").count(), 0);
+    await p.locator("aside").getByText("Settings").click();
+    await p
+      .getByRole("switch", { name: "Hide AI-generated questions" })
+      .click();
+    await click("Library");
+    await p.locator("#card-demo-001").click();
+    await click("Reveal answer");
+    assert.equal(
+      await p.locator(".scoring input,.scoring textarea").count(),
+      0,
+    );
+    await click("Return to Library");
+    assert.equal(
+      await p.evaluate(async () => (await window.bank("read")).attempts.length),
+      total,
+    );
+    await p.locator("aside").getByText("Settings").click();
+    await p.getByRole("switch", { name: "Record progress" }).click();
     await click("Data & backup");
     const sample = {
       name: "Test bank",

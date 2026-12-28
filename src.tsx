@@ -40,9 +40,19 @@ import {
   Sun,
   Moon,
   Timer,
+  Settings,
+  RotateCcw,
 } from "lucide-react";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
+import { Trend } from "./trend";
+import {
+  dailyScores,
+  dateRange,
+  localDay,
+  periods,
+  tutorReport,
+} from "./stats";
 import { Glossary, Term, useTerms } from "./glossary";
 
 type Q = {
@@ -184,9 +194,11 @@ function Solution({ q }: { q: Q }) {
       <details open>
         <summary>Mark scheme</summary>
         {q.marking.map((m, i) => (
-          <div className="line" key={i}>
-            <Text>{m.criterion}</Text>
-            <b className="push">+{m.marks}</b>
+          <div className="criterion" key={i}>
+            <b>+{m.marks}</b>
+            <div>
+              <Text>{m.criterion}</Text>
+            </div>
           </div>
         ))}
       </details>
@@ -266,6 +278,8 @@ function suggested(q: Q, choice: string | null) {
   return choice ? String(choice === q.correctOption ? q.marks : 0) : "";
 }
 function Session({
+  recording,
+  back,
   queue,
   session,
   single,
@@ -274,6 +288,8 @@ function Session({
   navigate,
   onSave,
 }: {
+  recording: boolean;
+  back: string;
   queue: Q[];
   session: string;
   single: boolean;
@@ -353,7 +369,7 @@ function Session({
   }
   async function finish(save = false) {
     if (busy) return;
-    if (save && d.status !== "saved") {
+    if (recording && save && d.status !== "saved") {
       setBusy(true);
       try {
         await onSave({
@@ -374,7 +390,7 @@ function Session({
       }
     }
     if (single) {
-      navigate("Library");
+      navigate(back);
       return;
     }
     const next = drafts.map((x, i): Draft =>
@@ -399,9 +415,9 @@ function Session({
   return (
     <div className="reading">
       <header className="session-head">
-        <button className="plain" onClick={() => navigate("Library")}>
+        <button className="plain" onClick={() => navigate(back)}>
           <ArrowLeft />
-          Library
+          {back}
         </button>
         {phase !== "done" && (
           <b>
@@ -412,7 +428,9 @@ function Session({
           <Countdown deadline={deadline} expire={expire} />
         )}
         {reviewing && (
-          <span className="badge">Review · {saved.length} marked</span>
+          <span className="badge">
+            {recording ? "Review · " + saved.length + " marked" : "Review"}
+          </span>
         )}
         {atEnd && phase === "work" && (
           <button
@@ -455,7 +473,13 @@ function Session({
             <>
               <progress
                 aria-label="Session progress"
-                value={atEnd ? answered : saved.length}
+                value={
+                  atEnd
+                    ? answered
+                    : recording
+                      ? saved.length
+                      : drafts.filter((x) => x.status !== "pending").length
+                }
                 max={queue.length}
               />
               <select
@@ -476,24 +500,31 @@ function Session({
       )}
       {expired && phase !== "done" && (
         <p className="selected">
-          {deferred
-            ? "Time’s up. Your answers are locked. Review and mark them below."
-            : "Time’s up. Finish marking this question or skip it to end the session."}
+          {!recording
+            ? "Time’s up. Review your answer before continuing."
+            : deferred
+              ? "Time’s up. Your answers are locked. Review and mark them below."
+              : "Time’s up. Finish marking this question or skip it to end the session."}
         </p>
       )}
       {phase === "done" ? (
         <article className="completion">
           <Check />
           <h2>Session complete</h2>
-          <p>
-            {saved.length} of {queue.length} attempts saved ·{" "}
-            {saved.reduce((sum, x) => sum + Number(x.score), 0)} /{" "}
-            {queue.reduce(
-              (sum, x, i) => sum + (drafts[i].status === "saved" ? x.marks : 0),
-              0,
-            )}{" "}
-            marks earned on saved questions
-          </p>
+          {recording ? (
+            <p>
+              {saved.length} of {queue.length} attempts saved ·{" "}
+              {saved.reduce((sum, x) => sum + Number(x.score), 0)} /{" "}
+              {queue.reduce(
+                (sum, x, i) =>
+                  sum + (drafts[i].status === "saved" ? x.marks : 0),
+                0,
+              )}{" "}
+              marks earned on saved questions
+            </p>
+          ) : (
+            <p>Progress recording was off. No attempts were saved.</p>
+          )}
           <div className="line">
             <button className="primary" onClick={() => navigate("Progress")}>
               Review progress
@@ -607,7 +638,15 @@ function Session({
           </article>
           {open && (
             <div className="scoring">
-              {closed || missed ? (
+              {!recording ? (
+                <footer>
+                  <small>Progress recording off</small>
+                  <button className="primary" onClick={() => finish()}>
+                    {single ? "Return to " + back : "Continue"}
+                    <ChevronRight />
+                  </button>
+                </footer>
+              ) : closed || missed ? (
                 <footer>
                   <b>
                     {closed
@@ -699,33 +738,26 @@ function Progress({ bank }: { bank: Bank }) {
     [to, end] = useState(""),
     [subject, choose] = useState(""),
     [notes, include] = useState(false),
-    [text, show] = useState(false);
+    [period, setPeriod] = useState("Lifetime");
+  const [lower, upper] = dateRange(period, from, to);
   const refs = new Map(bank.questions.map((q) => [q.id + "@" + q.revision, q]));
-  const questions: Record<string, unknown> = {},
-    topics: Record<string, number[]> = Object.create(null),
+  const topics: Record<string, number[]> = Object.create(null),
     errors: Record<string, number> = Object.create(null);
   let earned = 0,
     possible = 0;
   const counts = new Map<string, number>();
-  const notesById = new Map(bank.attempts.map((a) => [a.uid, a.note]));
   const attempts = bank.attempts.flatMap((a) => {
     const key = a.id + "@" + a.revision,
       q = refs.get(key)!,
-      day = a.date.slice(0, 10);
+      day = localDay(new Date(a.date));
     const number = (counts.get(a.id) || 0) + 1;
     counts.set(a.id, number);
-    if ((subject && q.subject !== subject) || day < from || (to && day > to))
+    if (
+      (subject && q.subject !== subject) ||
+      (lower && day < lower) ||
+      (upper && day > upper)
+    )
       return [];
-    questions[key] = {
-      board: q.board,
-      specification: q.specification,
-      subject: q.subject,
-      topics: q.topics,
-      tags: q.tags,
-      origin: q.origin,
-      type: q.type,
-      ...(text ? { stem: q.stem, options: q.options } : {}),
-    };
     earned += a.score;
     possible += q.marks;
     for (const t of unique(q.topics.map((t) => q.subject + " / " + t.topic))) {
@@ -734,55 +766,71 @@ function Progress({ bank }: { bank: Bank }) {
       pair[1] += q.marks;
     }
     for (const e of a.errors) errors[e] = (errors[e] || 0) + 1;
-    const { note, ...rest } = a;
     return [
       {
-        ...rest,
+        ...a,
         questionKey: key,
         attemptNumber: number,
         available: q.marks,
-        ...(notes ? { note } : {}),
+        subject: q.subject,
+        stem: q.stem,
+        options: q.options,
+        correct: q.correctOption,
       },
     ];
   });
-  const days = new Map<string, number[]>();
-  for (const a of attempts) {
-    const day = a.date.slice(0, 10),
-      pair = days.get(day) ?? [0, 0];
-    pair[0] += a.score;
-    pair[1] += a.available;
-    days.set(day, pair);
-  }
-  const recent = [...days].sort(([a], [b]) => a.localeCompare(b)).slice(-10);
-  const report = {
-    schemaVersion: 1,
-    earned,
-    possible,
-    topicScoresEarnedAndPossible: topics,
-    errors,
-    questions,
-    attempts,
-  };
+  const days = dailyScores(attempts);
+  const report = tutorReport(attempts, notes);
   return (
     <>
-      <h1>Progress</h1>
-      <article>
-        <div className="line">
-          <select aria-label="Subject" onChange={(e) => choose(e.target.value)}>
-            <option value="">All subjects</option>
-            {unique(bank.questions.map((q) => q.subject)).map((x) => (
-              <option key={x}>{x}</option>
-            ))}
-          </select>
+      <header>
+        <h1>Progress</h1>
+        <select
+          aria-label="Time range"
+          value={period}
+          onChange={(e) => setPeriod(e.target.value)}
+        >
+          {periods.map((x) => (
+            <option key={x}>{x}</option>
+          ))}
+        </select>
+      </header>
+      {period === "Custom" && (
+        <div className="line dates">
           <label>
-            From <input type="date" onChange={(e) => start(e.target.value)} />
+            From{" "}
+            <input
+              type="date"
+              value={from}
+              max={to}
+              onChange={(e) => start(e.target.value)}
+            />
           </label>
           <label>
-            To <input type="date" onChange={(e) => end(e.target.value)} />
-          </label>{" "}
-          UTC
+            To{" "}
+            <input
+              type="date"
+              value={to}
+              min={from}
+              onChange={(e) => end(e.target.value)}
+            />
+          </label>
+          {from && to && from > to && (
+            <small>Choose an end date on or after the start date.</small>
+          )}
         </div>
-      </article>
+      )}
+      <div className="tabs subjects">
+        {["", ...unique(bank.questions.map((q) => q.subject))].map((x) => (
+          <button
+            key={x}
+            aria-pressed={subject === x}
+            onClick={() => choose(x)}
+          >
+            {x || "All subjects"}
+          </button>
+        ))}
+      </div>
       <div className="metrics">
         {[
           [
@@ -791,7 +839,7 @@ function Progress({ bank }: { bank: Bank }) {
           ],
           [earned + " / " + possible, "Marks earned"],
           [attempts.length, "Attempts"],
-          [days.size, "Study days"],
+          [days.length, "Study days"],
         ].map(([v, k]) => (
           <article key={k}>
             <small>{k}</small>
@@ -805,26 +853,7 @@ function Progress({ bank }: { bank: Bank }) {
         </article>
       ) : (
         <>
-          <article>
-            <header>
-              <h3>Daily scores</h3>
-              <small>
-                Last {recent.length} study{" "}
-                {recent.length === 1 ? "day" : "days"} · UTC
-              </small>
-            </header>
-            <div className="bars">
-              {recent.map(([day, [v, m]]) => (
-                <div key={day} title={day + " · " + v + "/" + m + " marks"}>
-                  <b>{Math.round((100 * v) / m)}%</b>
-                  <div>
-                    <i style={{ height: (100 * v) / m + "%" }} />
-                  </div>
-                  <small>{day.slice(5)}</small>
-                </div>
-              ))}
-            </div>
-          </article>
+          <Trend days={days} />
           <div className="graphs">
             <article>
               <h3>Scores by module</h3>
@@ -862,7 +891,10 @@ function Progress({ bank }: { bank: Bank }) {
       )}
       <article>
         <h3>Share with an AI tutor</h3>
-        <p>Export a JSON report to send yourself. Nothing is uploaded.</p>
+        <p>
+          One entry per question, with attempts in order. Paper answers include
+          only your score, tagged mistakes and any notes you choose to share.
+        </p>
         <div className="line">
           <label>
             <input
@@ -870,10 +902,6 @@ function Progress({ bank }: { bank: Bank }) {
               onChange={(e) => include(e.target.checked)}
             />{" "}
             Include notes
-          </label>
-          <label>
-            <input type="checkbox" onChange={(e) => show(e.target.checked)} />{" "}
-            Include questions
           </label>
           <button
             className="primary push"
@@ -893,13 +921,13 @@ function Progress({ bank }: { bank: Bank }) {
       {attempts.reverse().map((a) => (
         <article key={a.uid}>
           <b>
-            {a.date.slice(0, 10)} · Attempt {a.attemptNumber} · {a.score}/
-            {a.available}
+            {localDay(new Date(a.date))} · Attempt {a.attemptNumber} · {a.score}
+            /{a.available}
           </b>
           <Glossary.Provider value={refs.get(a.questionKey)!.glossary || {}}>
             <Text>{refs.get(a.questionKey)!.stem}</Text>
           </Glossary.Provider>
-          {a.errors.join(", ")} {notesById.get(a.uid)}
+          {a.errors.join(", ")} {a.note}
         </article>
       ))}
     </>
@@ -914,6 +942,10 @@ function App() {
     [view, go] = useState("Library"),
     [error, fail] = useState(""),
     [notice, notify] = useState("");
+  const [recording, record] = useState(localStorage.recordProgress !== "off");
+  const [hideAI, hide] = useState(localStorage.hideAI === "yes");
+  const [back, setBack] = useState("Library");
+  const [resolved, setResolved] = useState(false);
   const [light, setLight] = useState(localStorage.theme === "light");
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = localStorage.theme = light
@@ -954,7 +986,7 @@ function App() {
   useEffect(() => {
     function closeFilters(e: MouseEvent) {
       for (const el of document.querySelectorAll<HTMLDetailsElement>(
-        ".filters > details[open]",
+        ".filters > details[open]:not(.pinned)",
       )) {
         if (!el.contains(e.target as Node)) el.open = false;
       }
@@ -962,9 +994,18 @@ function App() {
     document.addEventListener("pointerdown", closeFilters);
     return () => document.removeEventListener("pointerdown", closeFilters);
   }, []);
+  const visibleQuestions = bank.questions.filter(
+    (q) => !hideAI || q.origin === "past_paper",
+  );
+  const byRef = new Map(
+    visibleQuestions.map((q) => [q.id + "@" + q.revision, q]),
+  );
+  const visibleAttempts = bank.attempts.filter((a) =>
+    byRef.has(a.id + "@" + a.revision),
+  );
   const enabled = new Set(bank.packs.flatMap((p) => (p.enabled ? p.refs : [])));
   const latest = new Map<string, Q>();
-  for (const q of bank.questions)
+  for (const q of visibleQuestions)
     if (
       enabled.has(q.id + "@" + q.revision) &&
       (latest.get(q.id)?.revision || 0) < q.revision
@@ -987,7 +1028,27 @@ function App() {
   };
   const [status, setStatus] = useState("All");
   const [sort, order] = useState("Default order");
-  const completed = new Set(bank.attempts.map((a) => a.id));
+  const recent = new Map<string, Attempt>(),
+    missed = new Map<string, Attempt>();
+  for (const a of visibleAttempts) {
+    recent.set(a.id, a);
+    if (a.score < byRef.get(a.id + "@" + a.revision)!.marks)
+      missed.set(a.id, a);
+  }
+  function rank(q: Q) {
+    const a = recent.get(q.id);
+    return !a ? 0 : missed.get(q.id) === a ? 1 : 2;
+  }
+  const categories = ["All", "Unattempted", "Missed marks", "Completed"];
+  const hasStatus = (q: Q, x: string) =>
+    x === "All" || categories[rank(q) + 1] === x;
+  const retries = all
+    .filter((q) => missed.has(q.id))
+    .sort((a, b) =>
+      missed.get(b.id)!.date.localeCompare(missed.get(a.id)!.date),
+    );
+  const reviewList = retries.filter((q) => rank(q) === (resolved ? 2 : 1));
+
   const pool = all.filter(
     (q) =>
       q.stem.toLowerCase().includes(query.trim().toLowerCase()) &&
@@ -998,9 +1059,8 @@ function App() {
           !filter[name]?.length || get(q).some((x) => accepts(name, x)),
       ),
   );
-  const matches = pool.filter(
-    (q) => status === "All" || completed.has(q.id) === (status === "Completed"),
-  );
+  const matches = pool.filter((q) => hasStatus(q, status));
+  if (sort === "Default order") matches.sort((a, b) => rank(a) - rank(b));
   if (sort === "Most marks") matches.sort((a, b) => b.marks - a.marks);
   if (sort === "Fewest marks") matches.sort((a, b) => a.marks - b.marks);
   if (sort === "Subject")
@@ -1038,6 +1098,7 @@ function App() {
   }, [notice]);
   function begin(single?: Q) {
     if (!single && !canBegin) return;
+    setBack(view === "Missed marks" ? "Missed marks" : "Library");
     setSingle(!!single);
 
     setDeadline(!single && byTime ? Date.now() + Number(minutes) * 60000 : 0);
@@ -1140,13 +1201,14 @@ function App() {
     ["Start revision", Play],
     ["Library", LibraryBig],
     ["Progress", ChartNoAxesCombined],
+    ["Missed marks", RotateCcw],
     ["Data & backup", Database],
   ] as const;
   const attempted = new Map<string, { score: number; max: number }>();
   const maxMarks = new Map(
     bank.questions.map((q) => [q.id + "@" + q.revision, q.marks]),
   );
-  for (const a of bank.attempts) {
+  for (const a of visibleAttempts) {
     const max = maxMarks.get(a.id + "@" + a.revision)!,
       best = attempted.get(a.id);
     if (!best || a.score / max >= best.score / best.max)
@@ -1188,6 +1250,9 @@ function App() {
       <div className="line filters">
         <SlidersHorizontal />
         {[...Object.keys(fields), "Marks"].map((name) => {
+          const pinned =
+            view === "Library" &&
+            !!(filter[name]?.length || (name === "Marks" && (lo || hi)));
           const hierarchy = name === "Topic" || name === "Module";
           const option = (v: string) => (
             <label key={v}>
@@ -1234,10 +1299,12 @@ function App() {
           return (
             <details
               key={name}
-              name="filters"
+              name={pinned ? undefined : "filters"}
+              className={pinned ? "pinned" : ""}
+              open={pinned || undefined}
               onToggle={(e) => {
                 const el = e.currentTarget;
-                if (el.open) {
+                if (el.open && !pinned) {
                   const panel = el.querySelector("section")!;
                   panel.style.left = "0px";
                   panel.style.right = "auto";
@@ -1249,10 +1316,13 @@ function App() {
                 }
               }}
               onKeyDown={(e) => {
-                if (e.key === "Escape") e.currentTarget.open = false;
+                if (!pinned && e.key === "Escape") e.currentTarget.open = false;
               }}
             >
               <summary
+                onClick={(e) => {
+                  if (pinned) e.preventDefault();
+                }}
                 className={
                   filter[name]?.length || (name === "Marks" && (lo || hi))
                     ? "selected"
@@ -1291,26 +1361,55 @@ function App() {
                     />
                   </div>
                 ) : hierarchy && filter.Subject?.length !== 1 ? (
-                  unique(values.map((v) => JSON.parse(v)[0])).map((subject) => (
-                    <details key={subject} className="group">
-                      <summary>
-                        {subject}
-                        <ChevronDown size={14} />
-                      </summary>
-                      {values
-                        .filter((v) => JSON.parse(v)[0] === subject)
-                        .map(option)}
-                    </details>
-                  ))
+                  unique(values.map((v) => JSON.parse(v)[0])).map((subject) => {
+                    const locked =
+                      pinned &&
+                      filter[name]?.some((v) => JSON.parse(v)[0] === subject);
+                    return (
+                      <details
+                        key={subject}
+                        className={"group" + (locked ? " locked" : "")}
+                        open={locked || undefined}
+                      >
+                        <summary
+                          onClick={(e) => {
+                            if (locked) e.preventDefault();
+                          }}
+                        >
+                          {subject}
+                          <ChevronDown size={14} />
+                        </summary>
+                        {values
+                          .filter((v) => JSON.parse(v)[0] === subject)
+                          .map(option)}
+                      </details>
+                    );
+                  })
                 ) : (
                   values.map(option)
                 )}
                 <button
                   onClick={(e) => {
+                    if (pinned) {
+                      if (name === "Marks") {
+                        min("");
+                        max("");
+                      } else
+                        update({
+                          ...filter,
+                          [name]: [],
+                          ...(name === "Subject"
+                            ? { Module: [], Topic: [] }
+                            : name === "Module"
+                              ? { Topic: [] }
+                              : {}),
+                        });
+                      paginate(0);
+                    }
                     e.currentTarget.closest("details")!.open = false;
                   }}
                 >
-                  Done
+                  {pinned ? "Clear " + name.toLowerCase() : "Done"}
                 </button>
               </section>
             </details>
@@ -1324,7 +1423,7 @@ function App() {
       </div>
     </>
   );
-  const done = all.filter((q) => completed.has(q.id)).length;
+  const done = all.filter((q) => rank(q) === 2).length;
   const coverage = all.length ? Math.round((done / all.length) * 100) : 0;
   return (
     <>
@@ -1339,8 +1438,7 @@ function App() {
             key={v}
             className={
               view === v ||
-              (v === (single ? "Library" : "Start revision") &&
-                view === "Practice")
+              (v === (single ? back : "Start revision") && view === "Practice")
                 ? "current"
                 : ""
             }
@@ -1360,9 +1458,12 @@ function App() {
             {done} of {all.length} completed
           </small>
         </div>
-        <button className="local" onClick={() => setLight(!light)}>
-          {light ? <Moon /> : <Sun />}
-          {light ? "Dark theme" : "Light theme"}
+        <button
+          className={"local " + (view === "Settings" ? "current" : "")}
+          onClick={() => navigate("Settings")}
+        >
+          <Settings />
+          Settings
         </button>
       </aside>
       <main>
@@ -1378,6 +1479,17 @@ function App() {
               {notice}
             </p>
           )}
+          {!recording &&
+            ["Library", "Start revision", "Missed marks", "Progress"].includes(
+              view,
+            ) && (
+              <div className="paused">
+                Progress recording is off{" "}
+                <button className="plain" onClick={() => navigate("Settings")}>
+                  Settings
+                </button>
+              </div>
+            )}
           {view === "Start revision" && (
             <>
               <header>
@@ -1403,7 +1515,7 @@ function App() {
                           paginate(0);
                         }}
                       >
-                        {["All", "Unattempted", "Completed"].map((x) => (
+                        {categories.map((x) => (
                           <option key={x}>{x}</option>
                         ))}
                       </select>
@@ -1457,9 +1569,13 @@ function App() {
                             ))}
                           </fieldset>
                           <p>
-                            {deferred
-                              ? "Select MCQ answers and mark paper questions attempted. Review after submission or when the timer ends."
-                              : "Check and mark as you go. When time ends, finish marking the current question."}
+                            {!recording
+                              ? deferred
+                                ? "Review your answers together after submission or when the timer ends."
+                                : "Reveal each answer and continue without scoring."
+                              : deferred
+                                ? "Select MCQ answers and mark paper questions attempted. Review after submission or when the timer ends."
+                                : "Check and mark as you go. When time ends, finish marking the current question."}
                           </p>
                         </>
                       ) : (
@@ -1534,7 +1650,7 @@ function App() {
               <div className="tools">{filters}</div>
               <header className="listbar">
                 <div className="tabs">
-                  {["All", "Unattempted", "Completed"].map((x) => (
+                  {categories.map((x) => (
                     <button
                       key={x}
                       aria-pressed={status === x}
@@ -1544,15 +1660,7 @@ function App() {
                       }}
                     >
                       {x}
-                      <span>
-                        {
-                          pool.filter(
-                            (q) =>
-                              x === "All" ||
-                              completed.has(q.id) === (x === "Completed"),
-                          ).length
-                        }
-                      </span>
+                      <span>{pool.filter((q) => hasStatus(q, x)).length}</span>
                     </button>
                   ))}
                 </div>
@@ -1585,7 +1693,9 @@ function App() {
               )}
               {!all.length ? (
                 <article>
-                  No banks loaded.{" "}
+                  {hideAI
+                    ? "No past papers available. AI-generated questions are hidden in Settings."
+                    : "No banks loaded."}{" "}
                   <button onClick={() => navigate("Data & backup")}>
                     Manage banks
                   </button>
@@ -1629,8 +1739,15 @@ function App() {
                   </span>
                   <b>{q.marks}</b>
                   {attempted.has(q.id) ? (
-                    <span className="best">
-                      <CircleCheck />
+                    <span
+                      className={"best " + (rank(q) === 1 ? "lost" : "")}
+                      title={
+                        rank(q) === 1
+                          ? "Marks missed on latest attempt"
+                          : "Full marks"
+                      }
+                    >
+                      {rank(q) === 1 ? <RotateCcw /> : <CircleCheck />}
                       <span className="sr">Best </span>
                       {attempted.get(q.id)!.score}/{attempted.get(q.id)!.max}
                     </span>
@@ -1672,6 +1789,8 @@ function App() {
           {view === "Practice" && (
             <Session
               key={session}
+              recording={recording}
+              back={back}
               session={session}
               queue={queue}
               single={single}
@@ -1680,7 +1799,7 @@ function App() {
               navigate={navigate}
               onSave={async (a) => {
                 try {
-                  setBank(await window.bank("save", a));
+                  if (recording) setBank(await window.bank("save", a));
                 } catch (e) {
                   fail(String(e));
                   throw e;
@@ -1688,7 +1807,156 @@ function App() {
               }}
             />
           )}
-          {view === "Progress" && <Progress bank={bank} />}
+          {view === "Progress" && (
+            <Progress
+              bank={{
+                ...bank,
+                questions: visibleQuestions,
+                attempts: visibleAttempts,
+              }}
+            />
+          )}
+          {view === "Settings" && (
+            <div className="reading">
+              <h1>Settings</h1>
+              <article>
+                <h3>Theme</h3>
+                <div className="segmented">
+                  <button
+                    className={!light ? "selected" : ""}
+                    aria-pressed={!light}
+                    onClick={() => setLight(false)}
+                  >
+                    <Moon />
+                    Dark theme
+                  </button>
+                  <button
+                    className={light ? "selected" : ""}
+                    aria-pressed={light}
+                    onClick={() => setLight(true)}
+                  >
+                    <Sun />
+                    Light theme
+                  </button>
+                </div>
+              </article>
+              <article>
+                <h3>Revision</h3>
+                <label className="setting">
+                  <span>
+                    <b>Record progress</b>
+                    <small>
+                      Ask for marks and save attempts. When off, show answers
+                      without scoring. Your existing history stays intact.
+                    </small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    aria-label="Record progress"
+                    checked={recording}
+                    onChange={(e) => {
+                      record(e.target.checked);
+                      localStorage.recordProgress = e.target.checked
+                        ? "on"
+                        : "off";
+                    }}
+                  />
+                </label>
+                <label className="setting">
+                  <span>
+                    <b>Hide AI-generated questions</b>
+                    <small>
+                      Show past papers only in revision, progress and tutor
+                      reports. Full backups still contain everything.
+                    </small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    aria-label="Hide AI-generated questions"
+                    checked={hideAI}
+                    onChange={(e) => {
+                      hide(e.target.checked);
+                      localStorage.hideAI = e.target.checked ? "yes" : "no";
+                      reset();
+                    }}
+                  />
+                </label>
+              </article>
+            </div>
+          )}
+          {view === "Missed marks" && (
+            <>
+              <h1>Missed marks</h1>
+              <div className="tabs subjects">
+                {["To retry", "Mastered"].map((x, i) => (
+                  <button
+                    key={x}
+                    aria-pressed={resolved === !!i}
+                    onClick={() => setResolved(!!i)}
+                  >
+                    {x}
+                    <span>
+                      {retries.filter((q) => rank(q) === i + 1).length}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {!reviewList.length && (
+                <article>
+                  {resolved
+                    ? "Questions you retry for full marks will appear here."
+                    : "No missed marks to retry in your loaded banks."}
+                </article>
+              )}
+              {reviewList.map((q) => {
+                const a = missed.get(q.id)!,
+                  old = byRef.get(a.id + "@" + a.revision)!;
+                return (
+                  <article key={q.id} className="retry">
+                    <header>
+                      <Subject q={old} />
+                      <small>
+                        {localDay(new Date(a.date))} · {a.score}/{old.marks}{" "}
+                        marks
+                      </small>
+                      <button className="primary push" onClick={() => begin(q)}>
+                        <RotateCcw />
+                        Retry
+                      </button>
+                    </header>
+                    <Text>{old.stem}</Text>
+                    <div className="line">
+                      {a.choice && <b>Chose {a.choice}</b>}
+                      {a.errors.map((e) => (
+                        <span className="badge" key={e}>
+                          {e}
+                        </span>
+                      ))}
+                      {a.note}
+                    </div>
+                    <details>
+                      <summary>Review missed attempt</summary>
+                      <Glossary.Provider value={old.glossary || {}}>
+                        {old.images.map((image, i) => (
+                          <img key={i} src={image} alt={old.media[i].alt} />
+                        ))}
+                        {old.options.map((o, i) => (
+                          <Text key={i}>{"ABCD"[i] + ". " + o}</Text>
+                        ))}
+                        <Solution q={old} />
+                      </Glossary.Provider>
+                    </details>
+                    {q.revision !== old.revision && (
+                      <small>Retry uses the latest loaded version.</small>
+                    )}
+                  </article>
+                );
+              })}
+            </>
+          )}
+
           {view === "Data & backup" && (
             <>
               <h1>Data & backup</h1>
@@ -1768,21 +2036,30 @@ function App() {
                         }
                       />
                     </label>
-                    {preview.map(({ q, status, duplicate }) => (
-                      <Glossary.Provider key={q.id} value={q.glossary || {}}>
-                        <details>
-                          <summary>
-                            {status} · {q.id}{" "}
-                            {duplicate && " · Possible duplicate"}
-                          </summary>
-                          <Stem q={q} />
-                          {q.options.map((o, i) => (
-                            <Text key={i}>{"ABCD"[i] + ". " + o}</Text>
-                          ))}
-                          <Solution q={q} />
-                        </details>
-                      </Glossary.Provider>
-                    ))}
+                    {hideAI &&
+                      preview.some((x) => x.q.origin === "ai_generated") && (
+                        <p>
+                          AI-generated questions are hidden. Confirming still
+                          imports the whole bank.
+                        </p>
+                      )}
+                    {preview
+                      .filter((x) => !hideAI || x.q.origin === "past_paper")
+                      .map(({ q, status, duplicate }) => (
+                        <Glossary.Provider key={q.id} value={q.glossary || {}}>
+                          <details>
+                            <summary>
+                              {status} · {q.id}{" "}
+                              {duplicate && " · Possible duplicate"}
+                            </summary>
+                            <Stem q={q} />
+                            {q.options.map((o, i) => (
+                              <Text key={i}>{"ABCD"[i] + ". " + o}</Text>
+                            ))}
+                            <Solution q={q} />
+                          </details>
+                        </Glossary.Provider>
+                      ))}
                     <button
                       disabled={
                         !payload.name.trim() || !payload.description.trim()
