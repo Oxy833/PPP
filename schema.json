@@ -1,0 +1,359 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "questions"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "revision",
+          "board",
+          "specification",
+          "subject",
+          "topics",
+          "tags",
+          "type",
+          "origin",
+          "source",
+          "groupId",
+          "partOrder",
+          "marks",
+          "stem",
+          "media",
+          "options",
+          "correctOption",
+          "answer",
+          "solution",
+          "recognition",
+          "marking"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000000
+          },
+          "board": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "specification": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "subject": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["topic", "subtopic"],
+              "properties": {
+                "topic": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "subtopic": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "minItems": 0
+          },
+          "type": {
+            "enum": ["mcq", "written", "calculation"]
+          },
+          "origin": {
+            "enum": ["ai_generated", "past_paper"]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "year",
+                  "session",
+                  "paper",
+                  "question",
+                  "markSchemeRef"
+                ],
+                "properties": {
+                  "year": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "session": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "paper": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "question": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "markSchemeRef": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "groupId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partOrder": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "marks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000000
+          },
+          "stem": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["path", "alt"],
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "pattern": "^media/[a-zA-Z0-9_-]+\\.(png|jpg|jpeg)$"
+                },
+                "alt": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              }
+            },
+            "minItems": 0
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "minItems": 0,
+            "uniqueItems": true
+          },
+          "correctOption": {
+            "enum": ["A", "B", "C", "D", null]
+          },
+          "answer": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "solution": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "recognition": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["clue", "action"],
+              "properties": {
+                "clue": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "action": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "marking": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["criterion", "marks"],
+              "properties": {
+                "criterion": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "marks": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000000
+                }
+              }
+            },
+            "minItems": 1
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "origin": {
+                  "const": "past_paper"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "source": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "year",
+                    "session",
+                    "paper",
+                    "question",
+                    "markSchemeRef"
+                  ],
+                  "properties": {
+                    "year": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "session": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "paper": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "question": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "markSchemeRef": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  }
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "source": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "mcq"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "options": {
+                  "type": "array",
+                  "minItems": 4,
+                  "maxItems": 4
+                },
+                "correctOption": {
+                  "type": "string"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "options": {
+                  "type": "array",
+                  "maxItems": 0
+                },
+                "correctOption": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "groupId": {
+                  "const": null
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "partOrder": {
+                  "type": "null"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "partOrder": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000000
+                }
+              }
+            }
+          }
+        ]
+      },
+      "minItems": 1
+    }
+  }
+}

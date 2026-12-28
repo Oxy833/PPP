@@ -1,0 +1,58 @@
+[
+  {
+    "board": "AQA",
+    "specification": "7408",
+    "subject": "Physics",
+    "topic": "Mechanics",
+    "subtopic": "Momentum"
+  },
+  {
+    "board": "Edexcel",
+    "specification": "9MA0",
+    "subject": "Mathematics",
+    "topic": "Pure mathematics",
+    "subtopic": "Differentiation"
+  },
+  {
+    "board": "OCR A",
+    "specification": "H420",
+    "subject": "Biology",
+    "topic": "Cells",
+    "subtopic": "Membranes"
+  },
+  {
+    "board": "AQA",
+    "specification": "7405",
+    "subject": "Chemistry",
+    "topic": "Physical chemistry",
+    "subtopic": "Amount of substance"
+  },
+  {
+    "board": "AQA",
+    "specification": "7408",
+    "subject": "Physics",
+    "topic": "Mechanics",
+    "subtopic": "Kinematics"
+  },
+  {
+    "board": "Edexcel",
+    "specification": "9MA0",
+    "subject": "Mathematics",
+    "topic": "Pure mathematics",
+    "subtopic": "Integration"
+  },
+  {
+    "board": "OCR A",
+    "specification": "H420",
+    "subject": "Biology",
+    "topic": "Cells",
+    "subtopic": "Transport"
+  },
+  {
+    "board": "AQA",
+    "specification": "7408",
+    "subject": "Physics",
+    "topic": "Waves",
+    "subtopic": "Wave speed"
+  }
+]

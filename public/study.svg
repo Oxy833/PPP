@@ -1,0 +1,8 @@
+<svg viewBox="0 0 360 180" xmlns="http://www.w3.org/2000/svg">
+<g fill="none" stroke="#aea2ed" stroke-width="1.6"><path stroke-dasharray="5 4" d="M5 146Q74 131 69 66T24 71T133 82M260 84Q332 89 363 8"/><circle cx="190" cy="98" r="84" fill="#d4cbff" stroke="none"/></g>
+<g stroke="#39305f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+<g transform="rotate(-13 155 88)"><rect x="90" y="40" width="115" height="127" rx="8" fill="#8b73ed"/><rect x="98" y="34" width="115" height="127" rx="8" fill="#b4a6ff"/><path d="M113 34V161"/></g>
+<g transform="rotate(10 200 95)"><rect x="145" y="22" width="110" height="137" rx="8" fill="#fffdf7"/><path d="M165 53h54m-54 17h72m-72 16h72m-72 16h45" stroke="#8476c6"/><path fill="#ffcd68" d="M218 22v35l10-7 10 7V22z"/><path fill="none" stroke="#258b70" stroke-width="4" d="m168 128 8 7 18-23"/></g>
+<g transform="rotate(36 276 110)"><rect x="268" y="49" width="16" height="86" rx="3" fill="#ffca67"/><path d="M268 62h16V52q0-5-8-5t-8 5Z" fill="#ff9b97"/><path d="m268 135 8 20 8-20z" fill="#fff8dc"/><path d="M276 68v60"/></g>
+<path fill="#ffce68" d="M73 18q0 16 15 17-15 0-15 17-2-16-16-17 14-1 16-17M302 91q0 12 12 13-12 1-12 13-2-12-12-13 11-1 12-13"/>
+</g></svg>

@@ -1,0 +1,61 @@
+{
+  "name": "papertrail-revision",
+  "productName": "Papertrail",
+  "version": "1.0.0",
+  "description": "Offline A-level revision",
+  "author": "PPP",
+  "main": "main.cjs",
+  "scripts": {
+    "dev": "npm start",
+    "build": "tsc && vite build --base=./",
+    "start": "npm run build && electron .",
+    "package": "npm run build && electron-builder",
+    "validate": "node validate.cjs",
+    "test": "node --test test.cjs",
+    "smoke": "npm run build && node smoke.cjs"
+  },
+  "build": {
+    "appId": "org.ppp.papertrail",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "*.cjs",
+      "schema.json",
+      "starter.json",
+      "!test.cjs",
+      "!smoke.cjs"
+    ],
+    "linux": {
+      "target": "AppImage",
+      "category": "Education"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dmg"
+    }
+  },
+  "dependencies": {
+    "ajv": "^8.21.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "electron": "41.10.7",
+    "electron-builder": "^26.18.0",
+    "katex": "^0.19.4",
+    "lucide-react": "^1.96.0",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "rehype-katex": "^7.0.1",
+    "remark-math": "^6.0.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

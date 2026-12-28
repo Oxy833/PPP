@@ -1,0 +1,362 @@
+{
+  "schemaVersion": 1,
+  "questions": [
+    {
+      "id": "demo-001",
+      "revision": 1,
+      "board": "AQA",
+      "specification": "7408",
+      "subject": "Physics",
+      "topics": [
+        {
+          "topic": "Mechanics",
+          "subtopic": "Momentum"
+        }
+      ],
+      "tags": ["SI units"],
+      "type": "calculation",
+      "origin": "ai_generated",
+      "source": null,
+      "groupId": null,
+      "partOrder": null,
+      "marks": 2,
+      "stem": "A 0.40 kg ball travels east at 5.0 m/s. Calculate its momentum, including direction.",
+      "media": [],
+      "options": [],
+      "correctOption": null,
+      "answer": "2.0 kg m/s east",
+      "solution": "Use $p=mv$. Substituting gives $p=0.40 \\times 5.0=2.0$ kg m/s. Momentum points east because the velocity points east.",
+      "recognition": [
+        {
+          "clue": "Momentum with mass and velocity given",
+          "action": "Use p = mv because these are exactly the quantities in the definition of momentum."
+        },
+        {
+          "clue": "Including direction",
+          "action": "Carry the direction of velocity into the answer because momentum is a vector and mass is positive."
+        }
+      ],
+      "marking": [
+        {
+          "criterion": "Uses p = mv with the given values.",
+          "marks": 1
+        },
+        {
+          "criterion": "Gives 2.0 kg m/s east.",
+          "marks": 1
+        }
+      ]
+    },
+    {
+      "id": "demo-002",
+      "revision": 1,
+      "board": "Edexcel",
+      "specification": "9MA0",
+      "subject": "Mathematics",
+      "topics": [
+        {
+          "topic": "Pure mathematics",
+          "subtopic": "Differentiation"
+        }
+      ],
+      "tags": ["Differentiation"],
+      "type": "mcq",
+      "origin": "ai_generated",
+      "source": null,
+      "groupId": null,
+      "partOrder": null,
+      "marks": 1,
+      "stem": "Which expression is the derivative of $y=(3x+1)^4$?",
+      "media": [],
+      "options": ["$4(3x+1)^3$", "$12(3x+1)^3$", "$12(3x+1)^4$", "$3(3x+1)^3$"],
+      "correctOption": "B",
+      "answer": "$12(3x+1)^3$",
+      "solution": "Apply the chain rule. Multiply the outer derivative $4(3x+1)^3$ by 3. A misses the inner derivative, C keeps the old power and D misses the factor 4.",
+      "recognition": [
+        {
+          "clue": "Fourth power of a bracket",
+          "action": "A function sits inside another, so differentiate the outside and multiply by the derivative of the inside."
+        }
+      ],
+      "marking": [
+        {
+          "criterion": "Select B.",
+          "marks": 1
+        }
+      ]
+    },
+    {
+      "id": "demo-003",
+      "revision": 1,
+      "board": "OCR A",
+      "specification": "H420",
+      "subject": "Biology",
+      "topics": [
+        {
+          "topic": "Cells",
+          "subtopic": "Membranes"
+        }
+      ],
+      "tags": ["Membranes"],
+      "type": "written",
+      "origin": "ai_generated",
+      "source": null,
+      "groupId": null,
+      "partOrder": null,
+      "marks": 3,
+      "stem": "Explain why raising the temperature above the optimum can increase the permeability of a cell membrane.",
+      "media": [],
+      "options": [],
+      "correctOption": null,
+      "answer": "Lipids become more mobile and proteins may denature.",
+      "solution": "Phospholipids gain kinetic energy and move more, disrupting tight packing. At high temperatures membrane proteins may denature. Gaps allow more substances to cross.",
+      "recognition": [
+        {
+          "clue": "Raising the temperature",
+          "action": "Link heat to molecular motion in the bilayer."
+        },
+        {
+          "clue": "Permeability",
+          "action": "Explain how structural changes affect passage across the membrane."
+        }
+      ],
+      "marking": [
+        {
+          "criterion": "Increased phospholipid motion.",
+          "marks": 1
+        },
+        {
+          "criterion": "Protein denaturation at high temperature.",
+          "marks": 1
+        },
+        {
+          "criterion": "Disruption allows more molecules through.",
+          "marks": 1
+        }
+      ]
+    },
+    {
+      "id": "demo-004",
+      "revision": 1,
+      "board": "AQA",
+      "specification": "7405",
+      "subject": "Chemistry",
+      "topics": [
+        {
+          "topic": "Physical chemistry",
+          "subtopic": "Amount of substance"
+        }
+      ],
+      "tags": ["Amount of substance"],
+      "type": "calculation",
+      "origin": "ai_generated",
+      "source": null,
+      "groupId": null,
+      "partOrder": null,
+      "marks": 2,
+      "stem": "Calculate the amount of substance in 5.85 g of sodium chloride. Use a molar mass of 58.5 g/mol.",
+      "media": [],
+      "options": [],
+      "correctOption": null,
+      "answer": "0.100 mol",
+      "solution": "$n=m/M=5.85/58.5=0.100$ mol to three significant figures.",
+      "recognition": [
+        {
+          "clue": "Mass and molar mass",
+          "action": "Divide grams by grams per mole to leave moles."
+        }
+      ],
+      "marking": [
+        {
+          "criterion": "Divide mass by molar mass.",
+          "marks": 1
+        },
+        {
+          "criterion": "0.100 mol.",
+          "marks": 1
+        }
+      ]
+    },
+    {
+      "id": "demo-005",
+      "revision": 1,
+      "board": "AQA",
+      "specification": "7408",
+      "subject": "Physics",
+      "topics": [
+        {
+          "topic": "Mechanics",
+          "subtopic": "Kinematics"
+        }
+      ],
+      "tags": ["Kinematics"],
+      "type": "calculation",
+      "origin": "ai_generated",
+      "source": null,
+      "groupId": null,
+      "partOrder": null,
+      "marks": 3,
+      "stem": "A cyclist accelerates uniformly from rest at 2.0 m/s² for 6.0 s. How far does the cyclist travel?",
+      "media": [],
+      "options": [],
+      "correctOption": null,
+      "answer": "36 m",
+      "solution": "Use $s=ut+at^2/2$. With $u=0$, this gives $2(6^2)/2=36$ m.",
+      "recognition": [
+        {
+          "clue": "Uniformly",
+          "action": "Constant acceleration allows the standard kinematic equations."
+        },
+        {
+          "clue": "From rest",
+          "action": "Set initial velocity to zero. Use the equation without final velocity because it is unknown."
+        }
+      ],
+      "marking": [
+        {
+          "criterion": "Set u = 0.",
+          "marks": 1
+        },
+        {
+          "criterion": "Use the displacement equation.",
+          "marks": 1
+        },
+        {
+          "criterion": "36 m.",
+          "marks": 1
+        }
+      ]
+    },
+    {
+      "id": "demo-006",
+      "revision": 1,
+      "board": "Edexcel",
+      "specification": "9MA0",
+      "subject": "Mathematics",
+      "topics": [
+        {
+          "topic": "Pure mathematics",
+          "subtopic": "Integration"
+        }
+      ],
+      "tags": ["Integration"],
+      "type": "calculation",
+      "origin": "ai_generated",
+      "source": null,
+      "groupId": null,
+      "partOrder": null,
+      "marks": 2,
+      "stem": "Evaluate $\\int_0^2 (3x^2+2)\\,dx$.",
+      "media": [],
+      "options": [],
+      "correctOption": null,
+      "answer": "12",
+      "solution": "An antiderivative is $x^3+2x$. At 2 this is 8 + 4, and at 0 it is zero. Subtract to get 12.",
+      "recognition": [
+        {
+          "clue": "Powers of x",
+          "action": "Increase each power by one and divide by the new power."
+        },
+        {
+          "clue": "Limits 0 and 2",
+          "action": "Subtract the lower endpoint value from the upper endpoint value."
+        }
+      ],
+      "marking": [
+        {
+          "criterion": "Correct antiderivative.",
+          "marks": 1
+        },
+        {
+          "criterion": "Correct evaluation of 12.",
+          "marks": 1
+        }
+      ]
+    },
+    {
+      "id": "demo-007",
+      "revision": 1,
+      "board": "OCR A",
+      "specification": "H420",
+      "subject": "Biology",
+      "topics": [
+        {
+          "topic": "Cells",
+          "subtopic": "Transport"
+        }
+      ],
+      "tags": ["Transport"],
+      "type": "mcq",
+      "origin": "ai_generated",
+      "source": null,
+      "groupId": null,
+      "partOrder": null,
+      "marks": 1,
+      "stem": "Which process directly uses ATP to move ions against their concentration gradient?",
+      "media": [],
+      "options": [
+        "Osmosis",
+        "Simple diffusion",
+        "Active transport",
+        "Facilitated diffusion"
+      ],
+      "correctOption": "C",
+      "answer": "Active transport",
+      "solution": "Active transport powers carrier proteins with ATP. Simple and facilitated diffusion are passive. Osmosis describes water movement.",
+      "recognition": [
+        {
+          "clue": "Against their concentration gradient",
+          "action": "Moving uphill requires energy, ruling out passive processes."
+        }
+      ],
+      "marking": [
+        {
+          "criterion": "Select C.",
+          "marks": 1
+        }
+      ]
+    },
+    {
+      "id": "demo-008",
+      "revision": 1,
+      "board": "AQA",
+      "specification": "7408",
+      "subject": "Physics",
+      "topics": [
+        {
+          "topic": "Waves",
+          "subtopic": "Wave speed"
+        }
+      ],
+      "tags": ["Wave speed"],
+      "type": "calculation",
+      "origin": "ai_generated",
+      "source": null,
+      "groupId": null,
+      "partOrder": null,
+      "marks": 2,
+      "stem": "A wave has frequency 250 Hz and wavelength 0.80 m. Calculate its speed.",
+      "media": [],
+      "options": [],
+      "correctOption": null,
+      "answer": "200 m/s",
+      "solution": "Each cycle advances one wavelength. $v=fλ=250(0.80)=200$ m/s.",
+      "recognition": [
+        {
+          "clue": "Frequency and wavelength",
+          "action": "Multiply cycles per second by metres per cycle to find speed."
+        }
+      ],
+      "marking": [
+        {
+          "criterion": "Use v = fλ.",
+          "marks": 1
+        },
+        {
+          "criterion": "200 m/s.",
+          "marks": 1
+        }
+      ]
+    }
+  ]
+}
