@@ -9,6 +9,9 @@ function open(file) {
   db.exec(
     "CREATE TABLE IF NOT EXISTS packs(key TEXT PRIMARY KEY, body TEXT NOT NULL)",
   );
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS bank_setup(initialized INTEGER PRIMARY KEY)",
+  );
   const rows = (table) =>
     db
       .prepare("SELECT body FROM " + table + " ORDER BY rowid")
@@ -193,6 +196,28 @@ function open(file) {
           putPack({ ...pack, enabled: data.enabled });
         });
         break;
+      case "deleteBank":
+        transaction(() => {
+          const packs = rows("packs");
+          const pack = packs.find((entry) => entry.key === data.key);
+          if (!pack) throw Error("Unknown question bank");
+          const retained = new Set([
+            ...packs
+              .filter((entry) => entry.key !== pack.key)
+              .flatMap((entry) => entry.refs),
+            ...rows("attempts").map(ref),
+          ]);
+          const remove = db.prepare(
+            "DELETE FROM questions WHERE id=? AND revision=?",
+          );
+          db.prepare("DELETE FROM packs WHERE key=?").run(pack.key);
+          for (const key of pack.refs) {
+            if (retained.has(key)) continue;
+            const [id, revision] = key.split("@");
+            remove.run(id, Number(revision));
+          }
+        });
+        break;
       case "save":
         save(data);
         break;
@@ -200,7 +225,7 @@ function open(file) {
         transaction(() => {
           if (
             data.format !== "papertrail-1" ||
-            !data.questions?.length ||
+            !Array.isArray(data.questions) ||
             !Array.isArray(data.attempts)
           )
             throw Error("Invalid backup");
@@ -217,8 +242,7 @@ function open(file) {
           data.attempts.forEach(save);
           if (data.packs === undefined) migrate();
           else {
-            if (!Array.isArray(data.packs) || !data.packs.length)
-              throw Error("Missing banks");
+            if (!Array.isArray(data.packs)) throw Error("Missing banks");
             const valid = new Set(data.questions.map(ref));
             for (const p of data.packs) {
               if (!p.refs.every((r) => valid.has(r)))
@@ -236,7 +260,12 @@ function open(file) {
     }
     return read();
   }
-  if (!db.prepare("SELECT 1 FROM packs LIMIT 1").get()) transaction(migrate);
+  if (!db.prepare("SELECT 1 FROM bank_setup").get()) {
+    transaction(() => {
+      if (!db.prepare("SELECT 1 FROM packs LIMIT 1").get()) migrate();
+      db.exec("INSERT INTO bank_setup VALUES (1)");
+    });
+  }
   // Extend only the bundled bank. Preserve its switch and all existing revisions.
   function extendStarter() {
     const bundled = rows("packs").find((p) => p.key === "starter");

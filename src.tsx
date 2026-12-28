@@ -111,7 +111,7 @@ declare global {
     saveJSON: (name: string, data: unknown) => Promise<boolean>;
     bank(op: "preview", data: Payload): Promise<Review>;
     bank(
-      op: "toggle" | "read" | "restore" | "import" | "save",
+      op: "deleteBank" | "toggle" | "read" | "restore" | "import" | "save",
       data?: unknown,
     ): Promise<Bank>;
   }
@@ -976,6 +976,8 @@ function App() {
     [session, setSession] = useState("");
   const [preview, setPreview] = useState<Review>([]),
     [payload, setPack] = useState<Payload>();
+  const [deleteKey, setDeleteKey] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [backup, restore] = useState<Bank>();
   useEffect(() => {
     window
@@ -1079,6 +1081,7 @@ function App() {
   }
   const [shuffle, setShuffle] = useState<Map<string, number>>(new Map());
   function navigate(v: string) {
+    setDeleteKey(null);
     if (v === "Start revision") {
       // Keep the same shuffled order as filters and the requested count change.
       const ids = all.map((q) => q.id);
@@ -1981,6 +1984,9 @@ function App() {
                   Enabled banks appear in the library and revision sessions.
                   Your history stays available for every bank.
                 </p>
+                {!bank.packs.length && (
+                  <p>No question banks. Import a bank below.</p>
+                )}
                 {bank.packs.map((p) => (
                   <div className="pack" key={p.key}>
                     <div>
@@ -1992,28 +1998,76 @@ function App() {
                         {p.refs.length === 1 ? "question" : "questions"}
                       </small>
                     </div>
-                    <label>
-                      <input
-                        type="checkbox"
-                        role="switch"
-                        aria-label={p.name}
-                        checked={p.enabled}
-                        onChange={async (e) => {
-                          try {
-                            setBank(
-                              await window.bank("toggle", {
-                                key: p.key,
-                                enabled: e.target.checked,
-                              }),
-                            );
-                            reset();
-                          } catch (err) {
-                            fail(String(err));
-                          }
-                        }}
-                      />
-                      {p.enabled ? "Loaded" : "Off"}
-                    </label>
+                    <div className="line push">
+                      <label>
+                        <input
+                          type="checkbox"
+                          role="switch"
+                          aria-label={p.name}
+                          checked={p.enabled}
+                          onChange={async (e) => {
+                            try {
+                              setBank(
+                                await window.bank("toggle", {
+                                  key: p.key,
+                                  enabled: e.target.checked,
+                                }),
+                              );
+                              reset();
+                            } catch (err) {
+                              fail(String(err));
+                            }
+                          }}
+                        />
+                        {p.enabled ? "Loaded" : "Off"}
+                      </label>
+                      {deleteKey === p.key ? (
+                        <div>
+                          <p>
+                            Remove this bank? Saved attempts will stay in your
+                            history.
+                          </p>
+                          <div className="line">
+                            <button
+                              disabled={deleting}
+                              onClick={() => setDeleteKey(null)}
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              disabled={deleting}
+                              onClick={async () => {
+                                setDeleting(true);
+                                try {
+                                  setBank(
+                                    await window.bank("deleteBank", {
+                                      key: p.key,
+                                    }),
+                                  );
+                                  setDeleteKey(null);
+                                  reset();
+                                  notify("Bank deleted");
+                                } catch (err) {
+                                  fail(String(err));
+                                } finally {
+                                  setDeleting(false);
+                                }
+                              }}
+                            >
+                              Confirm delete
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          disabled={deleting}
+                          aria-label={"Delete bank " + p.name}
+                          onClick={() => setDeleteKey(p.key)}
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </article>
