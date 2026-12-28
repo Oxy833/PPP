@@ -48,12 +48,18 @@ async function smoke() {
     await click("Start revision");
     await p.getByLabel("Number of questions").fill("2");
     await capture("setup");
+    const planned = await p
+      .locator(".planned li")
+      .evaluateAll((rows) => rows.map((r) => r.dataset.id));
+    assert.equal(planned.length, 2);
     await click("Begin");
     await click("Question 1 of 2");
+    assert.equal(await p.locator(".paper").getAttribute("data-id"), planned[0]);
     await p.locator(".steps button").nth(1).click();
     await p.locator(".steps button").first().click();
     await click("Skip");
     await click("Question 2 of 2");
+    assert.equal(await p.locator(".paper").getAttribute("data-id"), planned[1]);
     await click("Skip");
     await click("New session");
     await click("Time");
@@ -210,7 +216,7 @@ async function smoke() {
     await click("Data & backup");
     await p.getByRole("switch").first().click();
     await click("Save backup");
-    const backup = profile + "/papertrail-backup.json";
+    const backup = profile + "/past-paper-practice-backup.json";
     await waitForFile(backup);
     assert(
       JSON.parse(fs.readFileSync(backup, "utf8")).attempts.some(

@@ -557,7 +557,7 @@ function Session({
         </article>
       ) : (
         <Glossary.Provider value={open ? q.glossary || {} : null}>
-          <article className="paper" key={q.id}>
+          <article className="paper" data-id={q.id} key={q.id}>
             <Stem q={q} />
             {q.options.map((o, i) => {
               const k = "ABCD"[i];
@@ -1077,7 +1077,17 @@ function App() {
     max("");
     paginate(0);
   }
+  const [shuffle, setShuffle] = useState<Map<string, number>>(new Map());
   function navigate(v: string) {
+    if (v === "Start revision") {
+      // Keep the same shuffled order as filters and the requested count change.
+      const ids = all.map((q) => q.id);
+      for (let i = ids.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [ids[i], ids[j]] = [ids[j], ids[i]];
+      }
+      setShuffle(new Map(ids.map((id, i) => [id, i])));
+    }
     if (v !== "Library" && v !== "Practice") returnTo.current = null;
     go(v);
     fail("");
@@ -1096,6 +1106,12 @@ function App() {
     const timer = setTimeout(() => notify(""), 4500);
     return () => clearTimeout(timer);
   }, [notice]);
+  const selected =
+    view === "Start revision" && canBegin
+      ? [...matches]
+          .sort((a, b) => (shuffle.get(a.id) ?? 0) - (shuffle.get(b.id) ?? 0))
+          .slice(0, byTime ? matches.length : count)
+      : [];
   function begin(single?: Q) {
     if (!single && !canBegin) return;
     setBack(view === "Missed marks" ? "Missed marks" : "Library");
@@ -1103,13 +1119,7 @@ function App() {
 
     setDeadline(!single && byTime ? Date.now() + Number(minutes) * 60000 : 0);
     returnTo.current = single ? { id: single.id, top: window.scrollY } : null;
-    const qs = single ? [single] : [...matches];
-    for (let i = qs.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [qs[i], qs[j]] = [qs[j], qs[i]];
-    }
-    setQueue(single || byTime ? qs : qs.slice(0, count));
-
+    setQueue(single ? [single] : selected);
     setSession(crypto.randomUUID());
     navigate("Practice");
   }
@@ -1135,7 +1145,7 @@ function App() {
           !Array.isArray(pack.questions) ||
           !Array.isArray(pack.attempts)
         )
-          throw Error("Invalid Papertrail backup");
+          throw Error("Invalid Past Paper Practice backup");
         restore(pack);
         return;
       }
@@ -1430,7 +1440,7 @@ function App() {
       <aside>
         <div className="brand">
           <Layers />
-          Papertrail
+          Past Paper Practice
         </div>
 
         {nav.map(([v, I]) => (
@@ -1598,24 +1608,29 @@ function App() {
                 <article className="summary">
                   <small>SESSION SUMMARY</small>
                   <h2>
-                    {matches.length} <span>matching questions</span>
+                    Attempting <strong>{selected.length}</strong> out of{" "}
+                    <strong>{matches.length}</strong> matching{" "}
+                    {matches.length === 1 ? "question" : "questions"}
                   </h2>
-                  {unique(matches.map((q) => q.subject)).map((subject) => (
-                    <div className="line breakdown" key={subject}>
-                      <Subject
-                        q={matches.find((q) => q.subject === subject)!}
-                      />
-                      <b className="push">
-                        {matches.filter((q) => q.subject === subject).length}
-                      </b>
-                    </div>
-                  ))}
+                  <ol className="planned">
+                    {selected.map((q) => (
+                      <li key={q.id} data-id={q.id}>
+                        <Subject q={q} />
+                        <div className="excerpt">
+                          <Text>{q.stem}</Text>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
                   <div className="target">
                     <Timer size={16} />
                     {byTime
                       ? (minutes || 0) + " min"
-                      : count + " questions"} ·{" "}
-                    {byTime && deferred ? "Review at end" : "Check as you go"}
+                      : selected.length +
+                        (selected.length === 1
+                          ? " question"
+                          : " questions")}{" "}
+                    · {byTime && deferred ? "Review at end" : "Check as you go"}
                   </div>
                   {!canBegin && (
                     <p>
@@ -2083,7 +2098,7 @@ function App() {
                     onClick={() =>
                       download(
                         { format: "papertrail-1", ...bank },
-                        "papertrail-backup",
+                        "past-paper-practice-backup",
                       )
                     }
                   >

@@ -119,8 +119,8 @@ button:disabled {
   opacity: 0.48;
   cursor: default;
 }
-button svg,
-.button svg,
+button svg.lucide,
+.button svg.lucide,
 .filters > svg,
 .search svg {
   width: 16px;
@@ -288,13 +288,15 @@ aside {
   overflow: auto;
 }
 .brand {
-  font-size: 20px;
+  line-height: 1.15;
+  font-size: 17px;
   font-weight: 715;
   letter-spacing: -0.9px;
   margin: 0 9px 24px;
   gap: 10px;
 }
 .brand svg {
+  flex: none;
   width: 27px;
   height: 27px;
   color: var(--green);
@@ -538,7 +540,8 @@ option {
   text-align: left;
 }
 .card {
-  height: 68px;
+  min-height: 68px;
+  padding-block: 8px;
   background: transparent;
   border: none;
   border-top: 1px solid var(--subtle);
@@ -565,7 +568,7 @@ option {
   text-overflow: ellipsis;
 }
 .excerpt {
-  height: 24px;
+  min-height: 24px;
   line-height: 24px;
 }
 .excerpt > *:not(:first-child) {
@@ -715,19 +718,69 @@ fieldset label {
   font-weight: 650;
 }
 .summary h2 {
-  font-size: 32px;
-  margin: 7px 0 18px;
-}
-.summary h2 span {
-  font-size: 14px;
-  font-weight: 480;
-  color: var(--secondary);
+  font-size: 15px;
   letter-spacing: 0;
+  font-weight: 480;
+  margin: 8px 0 14px;
 }
-.breakdown {
-  border-top: 1px solid var(--subtle);
-  padding: 10px 0;
+.summary strong {
+  color: var(--green);
+  font-weight: 750;
+}
+.planned {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 44vh;
+  overflow: auto;
+  counter-reset: item;
+}
+.planned li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  counter-increment: item;
+}
+.planned li:before {
+  content: counter(item);
+  color: var(--muted);
   font-size: 12px;
+}
+.planned .excerpt {
+  grid-column: 2;
+  font-size: 13px;
+}
+.katex,
+.katex * {
+  box-sizing: content-box;
+  letter-spacing: normal;
+  overflow-wrap: normal;
+}
+.katex {
+  overflow-y: hidden;
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+  padding: 0.22em 0.15em;
+  box-sizing: border-box;
+  overflow-x: auto;
+}
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.25em;
+}
+.katex-display > .katex {
+  max-width: none;
+  overflow: visible;
+}
+.option > p,
+.criterion > div,
+.setup > *,
+.summary {
+  min-width: 0;
 }
 .target {
   font-size: 12px;

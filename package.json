@@ -1,7 +1,7 @@
 {
   "name": "papertrail-revision",
-  "productName": "Papertrail",
-  "version": "1.3.0",
+  "productName": "Past Paper Practice",
+  "version": "1.3.1",
   "description": "Offline A-level revision",
   "author": "PPP",
   "main": "main.cjs",
@@ -47,7 +47,7 @@
     "@types/react-dom": "^19.3.0",
     "electron": "41.10.7",
     "electron-builder": "^26.18.0",
-    "katex": "^0.19.4",
+    "katex": "0.16.47",
     "lucide-react": "^1.96.0",
     "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",

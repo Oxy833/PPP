@@ -233,3 +233,9 @@ test("compact tutor report shares a stem across retries and keeps notes opt-in",
   ]);
   assert.equal(tutorReport(rows, true)[0].answers[0].note, a.note);
 });
+test("math renderer and bundled stylesheet use the same KaTeX", () => {
+  const renderer = require("node:module").createRequire(
+    require.resolve("rehype-katex"),
+  );
+  assert.equal(renderer.resolve("katex"), require.resolve("katex"));
+});

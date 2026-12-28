@@ -1,5 +1,13 @@
 const { app, BrowserWindow, ipcMain, dialog } = require("electron");
 const path = require("node:path");
+// Keep the existing database and Chromium preferences across the display name change.
+if (!app.commandLine.hasSwitch("user-data-dir")) {
+  const previous = path.join(app.getPath("appData"), "Papertrail");
+  if (require("node:fs").existsSync(previous)) {
+    app.setPath("userData", previous);
+    app.setPath("sessionData", previous);
+  }
+}
 app.whenReady().then(() => {
   const bank = require("./bank.cjs")(
     path.join(app.getPath("userData"), "revision.sqlite"),
@@ -29,7 +37,7 @@ app.whenReady().then(() => {
   ipcMain.handle("export", async (e, name, data) => {
     if (
       e.senderFrame !== win.webContents.mainFrame ||
-      !["revision-report", "papertrail-backup"].includes(name)
+      !["revision-report", "past-paper-practice-backup"].includes(name)
     )
       throw Error("Invalid export");
     const result = await dialog.showSaveDialog(win, {
