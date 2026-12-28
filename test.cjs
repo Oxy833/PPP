@@ -136,10 +136,9 @@ test("bank membership, enabled states and legacy restores", (t) => {
   );
 });
 test("the generation prompt contains a valid pack with definitions", () => {
-  const prompt = fs.readFileSync(
-    path.join(__dirname, "IMPLEMENTATION_PLAN.md"),
-    "utf8",
-  );
+  const prompt = fs
+    .readFileSync(path.join(__dirname, "IMPLEMENTATION_PLAN.md"), "utf8")
+    .replace(/\r\n/g, "\n");
   const sample = JSON.parse(
     prompt.slice(
       prompt.indexOf('{\n  "schemaVersion"'),
