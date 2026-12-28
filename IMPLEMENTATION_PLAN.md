@@ -133,9 +133,15 @@ Rules:
 - For past_paper, use only supplied authorised paper and mark scheme material.
   Preserve the actual wording, values, options and marks. Set source to an
   object with string keys year, session, paper, question and markSchemeRef.
-  Identify the exact part and scheme page. Write your own explanation.
+  Identify the exact part and scheme page. Use the supplied mark scheme to
+  check the expected answer, accepted methods and mark allocation.
   If essential evidence or assets are missing, ask for them before producing
   the pack. Never fill gaps with invented past-paper content.
+- For both modes, solve each question independently. Write the worked
+  solution or model answer and all recognition advice in your own words.
+  Explain which clues point to the method, why it fits and how to apply it
+  to this question. Do not copy or closely paraphrase published solutions,
+  examiner commentary or revision guides.
 - Use type mcq, written or calculation. For mcq use four distinct strings
   in options in A-D order, exactly one correctOption letter A-D, and give
   the correct text in answer. Explain why each distractor fails in solution.
