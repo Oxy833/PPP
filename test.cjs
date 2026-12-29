@@ -238,3 +238,13 @@ test("math renderer and bundled stylesheet use the same KaTeX", () => {
   );
   assert.equal(renderer.resolve("katex"), require.resolve("katex"));
 });
+test("attempt deletion is selective and rolls back stale selections", (t) => {
+  const b = open(":memory:");
+  t.after(() => b.close());
+  b.run("save", attempt);
+  b.run("save", { ...attempt, uid: "b" });
+  assert.throws(() => b.run("deleteAttempts", ["a", "missing"]));
+  const state = b.run("deleteAttempts", ["b"]);
+  assert.deepEqual(state.attempts, [attempt]);
+  assert.equal(state.questions.length, starter.questions.length);
+});

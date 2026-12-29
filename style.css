@@ -287,21 +287,6 @@ aside {
   padding: 25px 14px 16px;
   overflow: auto;
 }
-.brand {
-  line-height: 1.15;
-  font-size: 17px;
-  font-weight: 715;
-  letter-spacing: -0.9px;
-  margin: 0 9px 24px;
-  gap: 10px;
-}
-.brand svg {
-  flex: none;
-  width: 27px;
-  height: 27px;
-  color: var(--green);
-  stroke-width: 2.3;
-}
 aside button {
   justify-content: start;
   padding: 10px 12px;
@@ -1077,9 +1062,6 @@ input[role="switch"]:checked:before {
   aside {
     padding: 20px 9px;
   }
-  .brand {
-    font-size: 18px;
-  }
   main {
     padding: 22px 20px;
   }
@@ -1312,4 +1294,124 @@ input[role="switch"]:checked:before {
   .subjects {
     gap: 14px;
   }
+}
+
+.version {
+  margin-left: 12px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.brand {
+  font-weight: 715;
+  letter-spacing: -0.9px;
+  line-height: 1.15;
+  position: relative;
+  height: 48px;
+  margin: 0 4px 9px;
+  gap: 0;
+  color: var(--green);
+  font-size: 25px;
+  align-items: flex-start;
+}
+.brand > span {
+  display: flex;
+  transition:
+    transform 0.35s,
+    font-size 0.35s;
+}
+.brand > span span {
+  overflow: hidden;
+  max-width: 0;
+  color: var(--text);
+  transition: max-width 0.4s;
+}
+.brand small {
+  position: absolute;
+  top: 30px;
+  font-size: 11px;
+  letter-spacing: 0;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.brand:is(:hover, :focus) > span {
+  transform: translateY(9px);
+  font-size: 15px;
+}
+.brand:is(:hover, :focus) > span span {
+  max-width: 70px;
+  padding-right: 4px;
+}
+.brand:is(:hover, :focus) small {
+  opacity: 1;
+  transition-delay: 0.2s;
+}
+main:has(.formula) {
+  --panel-width: clamp(
+    220px,
+    var(--sheet, 35vw),
+    calc(100vw - var(--rail) - 360px)
+  );
+  margin-right: var(--panel-width);
+  padding-inline: 18px;
+}
+.formula {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: var(--panel-width);
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  z-index: 5;
+}
+.formula header {
+  padding: 12px;
+  margin: 0;
+  gap: 6px;
+}
+.formula [role="separator"] {
+  position: absolute;
+  inset: 0 auto 0 -6px;
+  width: 12px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.formula [role="separator"]::after {
+  content: "";
+  position: absolute;
+  inset: 45% 4px;
+  background: var(--muted);
+  border-radius: 5px;
+}
+.formula [role="separator"]:is(:hover, :focus)::after {
+  background: var(--green);
+}
+.pages {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.pages img {
+  display: block;
+  max-width: none;
+  margin-bottom: 6px;
+  filter: invert(1) contrast(0.84);
+}
+:root[data-theme="light"] .pages img {
+  filter: none;
+}
+.history details details {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.history .pack {
+  flex-wrap: wrap;
+}
+.history .pack > div {
+  flex: 1;
+  min-width: 180px;
+  overflow-wrap: anywhere;
+}
+.history .pack button {
+  margin-left: auto;
 }

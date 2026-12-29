@@ -26,7 +26,6 @@ import {
   Radical,
   Sigma,
   BookOpen,
-  Layers,
   X,
   Calculator,
   ListChecks,
@@ -45,6 +44,8 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
+import { version } from "./package.json";
+import { FormulaSheet, QuestionTime, sheetFor } from "./study";
 import { Trend } from "./trend";
 import {
   dailyScores,
@@ -111,7 +112,14 @@ declare global {
     saveJSON: (name: string, data: unknown) => Promise<boolean>;
     bank(op: "preview", data: Payload): Promise<Review>;
     bank(
-      op: "deleteBank" | "toggle" | "read" | "restore" | "import" | "save",
+      op:
+        | "deleteAttempts"
+        | "deleteBank"
+        | "toggle"
+        | "read"
+        | "restore"
+        | "import"
+        | "save",
       data?: unknown,
     ): Promise<Bank>;
   }
@@ -309,6 +317,12 @@ function Session({
   const atEnd = deferred && (phase === "work" || phase === "confirm");
   const q = queue[index],
     d = drafts[index];
+  const [showSheet, setShowSheet] = useState(localStorage.showSheet === "yes");
+  function toggleSheet() {
+    localStorage.showSheet = showSheet ? "no" : "yes";
+    setShowSheet(!showSheet);
+  }
+  const sheet = phase === "done" ? undefined : sheetFor(q.subject);
   const saved = drafts.filter((x) => x.status === "saved");
   const answered = drafts.filter((x) => x.attempted).length;
   const open = d.open || phase === "review";
@@ -414,6 +428,9 @@ function Session({
   const missed = reviewing && !d.attempted;
   return (
     <div className="reading">
+      {sheet && showSheet && (
+        <FormulaSheet key={sheet} name={sheet} close={toggleSheet} />
+      )}
       <header className="session-head">
         <button className="plain" onClick={() => navigate(back)}>
           <ArrowLeft />
@@ -423,6 +440,17 @@ function Session({
           <b>
             Question {index + 1} of {queue.length}
           </b>
+        )}
+        {phase !== "done" && (
+          <QuestionTime
+            index={index}
+            running={phase === "work" && !expired && !d.open && !closed}
+          />
+        )}
+        {sheet && (
+          <button aria-pressed={showSheet} onClick={toggleSheet}>
+            <BookOpen /> Formula sheet
+          </button>
         )}
         {deadline > 0 && !reviewing && phase !== "done" && (
           <Countdown deadline={deadline} expire={expire} />
@@ -1031,11 +1059,16 @@ function App() {
   const [status, setStatus] = useState("All");
   const [sort, order] = useState("Default order");
   const recent = new Map<string, Attempt>(),
+    firstMiss = new Map<string, Attempt>(),
     missed = new Map<string, Attempt>();
   for (const a of visibleAttempts) {
     recent.set(a.id, a);
-    if (a.score < byRef.get(a.id + "@" + a.revision)!.marks)
+    if (a.score < byRef.get(a.id + "@" + a.revision)!.marks) {
       missed.set(a.id, a);
+      const first = firstMiss.get(a.id);
+      if (!first || Date.parse(a.date) < Date.parse(first.date))
+        firstMiss.set(a.id, a);
+    }
   }
   function rank(q: Q) {
     const a = recent.get(q.id);
@@ -1441,9 +1474,17 @@ function App() {
   return (
     <>
       <aside>
-        <div className="brand">
-          <Layers />
-          Past Paper Practice
+        <div
+          className="brand"
+          aria-label="Past Paper Practice by JM"
+          tabIndex={0}
+        >
+          {["ast", "aper", "ractice"].map((end) => (
+            <span key={end}>
+              P<span>{end}</span>
+            </span>
+          ))}
+          <small>by JM</small>
         </div>
 
         {nav.map(([v, I]) => (
@@ -1478,6 +1519,7 @@ function App() {
           <Settings />
           Settings
         </button>
+        <small className="version">v{version}</small>
       </aside>
       <main>
         <div className={"wrap " + (view === "Library" ? "library" : "")}>
@@ -1939,6 +1981,9 @@ function App() {
                         {localDay(new Date(a.date))} · {a.score}/{old.marks}{" "}
                         marks
                       </small>
+                      <span className="badge">
+                        First missed {age(firstMiss.get(q.id)!.date)}
+                      </span>
                       <button className="primary push" onClick={() => begin(q)}>
                         <RotateCcw />
                         Retry
@@ -1978,6 +2023,16 @@ function App() {
           {view === "Data & backup" && (
             <>
               <h1>Data & backup</h1>
+              <History
+                bank={bank}
+                remove={async (ids) => {
+                  try {
+                    setBank(await window.bank("deleteAttempts", ids));
+                  } catch (err) {
+                    fail(String(err));
+                  }
+                }}
+              />
               <article>
                 <h2>Question banks</h2>
                 <p>
@@ -2180,3 +2235,144 @@ function App() {
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
+
+function age(date: string) {
+  const today = Date.parse(localDay(new Date()));
+  const then = Date.parse(localDay(new Date(date)));
+  const days = Math.round((today - then) / 86400000);
+  return days === 0 ? "today" : days === 1 ? "1 day ago" : days + " days ago";
+}
+
+function History({
+  bank,
+  remove,
+}: {
+  bank: Bank;
+  remove: (ids: string[]) => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const questions = new Map(
+    bank.questions.map((q) => [q.id + "@" + q.revision, q]),
+  );
+  const days = new Map<string, Attempt[]>();
+  const sessions = new Map<string, Attempt[]>();
+  for (const a of [...bank.attempts].reverse()) {
+    const day = localDay(new Date(a.date));
+    if (!days.has(day)) days.set(day, []);
+    if (!sessions.has(a.session)) sessions.set(a.session, []);
+    days.get(day)!.push(a);
+    sessions.get(a.session)!.push(a);
+  }
+  function deletion(label: string, items: Attempt[], description: string) {
+    return (
+      <button
+        disabled={busy}
+        onClick={async () => {
+          if (
+            !window.confirm(
+              "Permanently delete " +
+                description +
+                " (" +
+                items.length +
+                " " +
+                (items.length === 1 ? "attempt" : "attempts") +
+                ") including scores, errors and notes? This cannot be undone.",
+            )
+          )
+            return;
+          setBusy(true);
+          try {
+            await remove(items.map((a) => a.uid));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {label}
+      </button>
+    );
+  }
+  return (
+    <article className="history">
+      <h2>Manage progress</h2>
+      {!bank.attempts.length ? (
+        <p>No saved attempts.</p>
+      ) : (
+        <details>
+          <summary>Saved attempts ({bank.attempts.length})</summary>
+          {[...days.keys()]
+            .sort()
+            .reverse()
+            .map((day) => {
+              const items = days.get(day)!;
+              const sessionIds = new Set(items.map((a) => a.session));
+              return (
+                <details
+                  key={day}
+                  onToggle={(e) => {
+                    const open = e.currentTarget.open;
+                    setExpanded((days) =>
+                      open ? [...days, day] : days.filter((d) => d !== day),
+                    );
+                  }}
+                >
+                  <summary>
+                    {day} · {items.length}{" "}
+                    {items.length === 1 ? "attempt" : "attempts"}
+                  </summary>
+                  <div className="line">
+                    {deletion("Delete day", items, "all progress on " + day)}
+                  </div>
+                  {expanded.includes(day) &&
+                    [...sessionIds].map((id) => {
+                      const session = sessions.get(id)!;
+                      const start = new Date(
+                        session[session.length - 1].date,
+                      ).toLocaleString();
+                      return (
+                        <div key={id}>
+                          <div className="pack">
+                            <b>Session · {start}</b>
+                            {deletion(
+                              "Delete session",
+                              session,
+                              "the entire session starting " + start,
+                            )}
+                          </div>
+                          {session
+                            .filter((a) => localDay(new Date(a.date)) === day)
+                            .map((a) => {
+                              const q = questions.get(a.id + "@" + a.revision)!;
+                              const time = new Date(
+                                a.date,
+                              ).toLocaleTimeString();
+                              return (
+                                <div key={a.uid} className="pack">
+                                  <div>
+                                    <small>
+                                      {time} · {q.subject} · {a.score}/{q.marks}{" "}
+                                      marks
+                                    </small>
+                                    <Text>{q.stem}</Text>
+                                    {a.errors.join(", ")} {a.note}
+                                  </div>
+                                  {deletion(
+                                    "Delete attempt",
+                                    [a],
+                                    q.subject + " at " + time + " on " + day,
+                                  )}
+                                </div>
+                              );
+                            })}
+                        </div>
+                      );
+                    })}
+                </details>
+              );
+            })}
+        </details>
+      )}
+    </article>
+  );
+}

@@ -218,6 +218,16 @@ function open(file) {
           }
         });
         break;
+      case "deleteAttempts":
+        transaction(() => {
+          if (!Array.isArray(data)) throw Error("Invalid attempt list");
+          const remove = db.prepare("DELETE FROM attempts WHERE uid=?");
+          for (const uid of data) {
+            if (typeof uid !== "string" || !remove.run(uid).changes)
+              throw Error("Unknown attempt");
+          }
+        });
+        break;
       case "save":
         save(data);
         break;
