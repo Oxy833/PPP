@@ -371,7 +371,7 @@ async function smoke() {
     await click("Save & continue");
     await dots.last().click();
     await p.getByText("Saved · 2 / 2").waitFor();
-    await click("Start revision");
+    await click("End revision");
     await p.getByLabel("Number of questions").fill("20");
     await click("Begin");
     await p.locator(".steps select").selectOption("19");

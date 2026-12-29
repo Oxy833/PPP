@@ -11,6 +11,8 @@ import math from "remark-math";
 import katex from "rehype-katex";
 import "katex/dist/katex.min.css";
 import {
+  Layers,
+  Square,
   LibraryBig,
   ChartNoAxesCombined,
   ArrowLeft,
@@ -764,7 +766,7 @@ function Session({
 function Progress({ bank }: { bank: Bank }) {
   const [from, start] = useState(""),
     [to, end] = useState(""),
-    [subject, choose] = useState(""),
+    [selectedSubject, choose] = useState(""),
     [notes, include] = useState(false),
     [period, setPeriod] = useState("Lifetime");
   const [lower, upper] = dateRange(period, from, to);
@@ -774,18 +776,18 @@ function Progress({ bank }: { bank: Bank }) {
   let earned = 0,
     possible = 0;
   const counts = new Map<string, number>();
-  const attempts = bank.attempts.flatMap((a) => {
-    const key = a.id + "@" + a.revision,
-      q = refs.get(key)!,
-      day = localDay(new Date(a.date));
+  const inRange = bank.attempts.flatMap((a) => {
     const number = (counts.get(a.id) || 0) + 1;
     counts.set(a.id, number);
-    if (
-      (subject && q.subject !== subject) ||
-      (lower && day < lower) ||
-      (upper && day > upper)
-    )
-      return [];
+    const day = localDay(new Date(a.date));
+    if ((lower && day < lower) || (upper && day > upper)) return [];
+    const key = a.id + "@" + a.revision;
+    return [{ a, number, key, q: refs.get(key)! }];
+  });
+  const subjects = unique(inRange.map(({ q }) => q.subject));
+  const subject = subjects.includes(selectedSubject) ? selectedSubject : "";
+  const attempts = inRange.flatMap(({ a, number, key, q }) => {
+    if (subject && q.subject !== subject) return [];
     earned += a.score;
     possible += q.marks;
     for (const t of unique(q.topics.map((t) => q.subject + " / " + t.topic))) {
@@ -849,7 +851,7 @@ function Progress({ bank }: { bank: Bank }) {
         </div>
       )}
       <div className="tabs subjects">
-        {["", ...unique(bank.questions.map((q) => q.subject))].map((x) => (
+        {["", ...subjects].map((x) => (
           <button
             key={x}
             aria-pressed={subject === x}
@@ -1077,12 +1079,25 @@ function App() {
   const categories = ["All", "Unattempted", "Missed marks", "Completed"];
   const hasStatus = (q: Q, x: string) =>
     x === "All" || categories[rank(q) + 1] === x;
-  const retries = all
-    .filter((q) => missed.has(q.id))
-    .sort((a, b) =>
-      missed.get(b.id)!.date.localeCompare(missed.get(a.id)!.date),
-    );
-  const reviewList = retries.filter((q) => rank(q) === (resolved ? 2 : 1));
+  const [retrySort, setRetrySort] = useState("Newest");
+  const retries = all.filter((q) => missed.has(q.id));
+  const reviewList = retries
+    .filter((q) => rank(q) === (resolved ? 2 : 1))
+    .sort((a, b) => {
+      const left = missed.get(a.id)!,
+        right = missed.get(b.id)!;
+      const newest = Date.parse(right.date) - Date.parse(left.date);
+      if (retrySort === "Oldest") return -newest;
+      if (retrySort === "By subject")
+        return a.subject.localeCompare(b.subject) || newest;
+      if (retrySort === "By error type") {
+        const x = left.errors[0],
+          y = right.errors[0];
+        if (!x || !y) return Number(!!y) - Number(!!x) || newest;
+        return x.localeCompare(y) || newest;
+      }
+      return newest;
+    });
 
   const pool = all.filter(
     (q) =>
@@ -1479,6 +1494,7 @@ function App() {
           aria-label="Past Paper Practice by JM"
           tabIndex={0}
         >
+          <Layers size={27} />
           {["ast", "aper", "ractice"].map((end) => (
             <span key={end}>
               P<span>{end}</span>
@@ -1487,22 +1503,26 @@ function App() {
           <small>by JM</small>
         </div>
 
-        {nav.map(([v, I]) => (
-          <button
-            key={v}
-            className={
-              view === v ||
-              (v === (single ? back : "Start revision") && view === "Practice")
-                ? "current"
-                : ""
-            }
-            onClick={() => navigate(v)}
-          >
-            <I />
-            <span>{v}</span>
-            {v === "Library" && <span className="counter">{all.length}</span>}
-          </button>
-        ))}
+        {nav.map(([v, I]) => {
+          const ending = view === "Practice" && v === "Start revision";
+          return (
+            <button
+              key={v}
+              className={
+                ending
+                  ? "end-revision"
+                  : view === v || (single && v === back && view === "Practice")
+                    ? "current"
+                    : ""
+              }
+              onClick={() => navigate(v)}
+            >
+              {ending ? <Square /> : <I />}
+              <span>{ending ? "End revision" : v}</span>
+              {v === "Library" && <span className="counter">{all.length}</span>}
+            </button>
+          );
+        })}
         <div className="coverage">
           <div className="line">
             Library progress<b className="push">{coverage}%</b>
@@ -1948,7 +1968,23 @@ function App() {
           )}
           {view === "Missed marks" && (
             <>
-              <h1>Missed marks</h1>
+              <header>
+                <h1>Missed marks</h1>
+                <label>
+                  Sort by{" "}
+                  <select
+                    aria-label="Sort missed marks"
+                    value={retrySort}
+                    onChange={(e) => setRetrySort(e.target.value)}
+                  >
+                    {["Newest", "Oldest", "By subject", "By error type"].map(
+                      (option) => (
+                        <option key={option}>{option}</option>
+                      ),
+                    )}
+                  </select>
+                </label>
+              </header>
               <div className="tabs subjects">
                 {["To retry", "Mastered"].map((x, i) => (
                   <button

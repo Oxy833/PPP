@@ -1276,7 +1276,7 @@ input[role="switch"]:checked:before {
 .retry header {
   justify-content: start;
 }
-.retry .badge,
+.retry .line .badge,
 .lost {
   color: var(--orange);
 }
@@ -1313,6 +1313,10 @@ input[role="switch"]:checked:before {
   font-size: 25px;
   align-items: flex-start;
 }
+.brand svg {
+  flex: none;
+  margin-right: 8px;
+}
 .brand > span {
   display: flex;
   transition:
@@ -1323,23 +1327,25 @@ input[role="switch"]:checked:before {
   overflow: hidden;
   max-width: 0;
   color: var(--text);
-  transition: max-width 0.4s;
+  transition: max-width 0.32s;
 }
 .brand small {
   position: absolute;
-  top: 30px;
+  top: 33px;
+  left: 35px;
   font-size: 11px;
   letter-spacing: 0;
   opacity: 0;
   transition: opacity 0.25s;
 }
 .brand:is(:hover, :focus) > span {
-  transform: translateY(9px);
-  font-size: 15px;
+  transform: translateY(13px);
+  font-size: 14px;
 }
 .brand:is(:hover, :focus) > span span {
-  max-width: 70px;
-  padding-right: 4px;
+  max-width: 64px;
+  transition-delay: 0.16s;
+  padding-right: 3px;
 }
 .brand:is(:hover, :focus) small {
   opacity: 1;
@@ -1414,4 +1420,17 @@ main:has(.formula) {
 }
 .history .pack button {
   margin-left: auto;
+}
+
+aside button.end-revision:first-of-type {
+  background: var(--line);
+  color: var(--text);
+}
+aside button.end-revision:first-of-type:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--line), var(--text) 12%);
+}
+@media (max-width: 1050px) {
+  .brand:is(:hover, :focus) > span {
+    font-size: 12px;
+  }
 }
