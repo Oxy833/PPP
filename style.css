@@ -1302,54 +1302,86 @@ input[role="switch"]:checked:before {
   color: var(--muted);
 }
 .brand {
-  font-weight: 715;
-  letter-spacing: -0.9px;
-  line-height: 1.15;
+  --glide: cubic-bezier(0.22, 1, 0.36, 1);
+  --word-size: 14px;
   position: relative;
   height: 48px;
   margin: 0 4px 9px;
   gap: 0;
+  align-items: flex-start;
   color: var(--green);
   font-size: 25px;
-  align-items: flex-start;
+  font-weight: 715;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  interpolate-size: allow-keywords;
 }
 .brand svg {
   flex: none;
   margin-right: 8px;
+  transition: transform 360ms var(--glide);
 }
 .brand > span {
   display: flex;
+  align-items: baseline;
   transition:
-    transform 0.35s,
-    font-size 0.35s;
+    transform 360ms var(--glide),
+    font-size 360ms var(--glide);
 }
 .brand > span span {
-  overflow: hidden;
-  max-width: 0;
+  width: 0;
+  overflow: clip;
+  white-space: nowrap;
   color: var(--text);
-  transition: max-width 0.32s;
+  opacity: 0;
+  transition:
+    width 320ms var(--glide),
+    opacity 140ms;
+}
+.brand > span:not(:last-of-type) span {
+  padding-right: 0;
+  transition-property: width, opacity, padding-right;
 }
 .brand small {
   position: absolute;
-  top: 33px;
+  top: 30px;
   left: 35px;
   font-size: 11px;
-  letter-spacing: 0;
+  letter-spacing: 0.02em;
+  color: var(--muted);
   opacity: 0;
-  transition: opacity 0.25s;
+  transform: translateY(-4px);
+  transition: opacity 140ms, transform 220ms var(--glide);
+}
+.brand:is(:hover, :focus) svg {
+  transform: translateY(11px);
 }
 .brand:is(:hover, :focus) > span {
-  transform: translateY(13px);
-  font-size: 14px;
+  transform: translateY(10px);
+  font-size: var(--word-size);
 }
 .brand:is(:hover, :focus) > span span {
-  max-width: 64px;
-  transition-delay: 0.16s;
-  padding-right: 3px;
+  width: auto;
+  opacity: 1;
+  transition-delay: 65ms;
+}
+.brand:is(:hover, :focus) > span:not(:last-of-type) span {
+  padding-right: 0.24em;
 }
 .brand:is(:hover, :focus) small {
   opacity: 1;
-  transition-delay: 0.2s;
+  transform: translateY(0);
+  transition-delay: 170ms;
+}
+@media (max-width: 1050px) {
+  .brand {
+    --word-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand * {
+    transition: none;
+  }
 }
 main:has(.formula) {
   --panel-width: clamp(
@@ -1428,9 +1460,4 @@ aside button.end-revision:first-of-type {
 }
 aside button.end-revision:first-of-type:hover:not(:disabled) {
   background: color-mix(in srgb, var(--line), var(--text) 12%);
-}
-@media (max-width: 1050px) {
-  .brand:is(:hover, :focus) > span {
-    font-size: 12px;
-  }
 }
